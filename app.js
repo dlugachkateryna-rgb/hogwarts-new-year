@@ -800,6 +800,7 @@
     }
     $app.innerHTML = h;
     document.body.className = S && S.hall ? 'is-hall' : '';
+    var sb = document.getElementById('sndbar'); if (sb) sb.className = S && S.hall && !soundOn ? 'on' : '';
     fit();
     introRender();
     if (fid) {
@@ -827,6 +828,9 @@
     loadClips();
     tone(880, 0.15, 0.2, 'sine');
     render();
+    // якщо слайд уже на екрані, його озвучка стартує одразу після ввімкнення звуку
+    var it = S && S.hall && S.phase === 'play' ? slideNo() : 0;
+    if (SL[it]) setTimeout(function () { clip(SL[it].clip); }, 700);
   }
   document.addEventListener('click', function () { if (S && S.hall && !soundOn) enableSound(); }, true);
   document.addEventListener('keydown', function () { if (S && S.hall && !soundOn) enableSound(); }, true);
@@ -972,6 +976,7 @@
     if (q && q.active && q.end > Date.now() + offset && !document.hidden) pull();
   }, 700);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
+  var sndEl = document.createElement('div'); sndEl.id = 'sndbar'; sndEl.textContent = 'Звук вимкнено. Клацни будь-де на цьому екрані, щоб увімкнути'; document.body.appendChild(sndEl);
   var introEl = document.createElement('div'); introEl.id = 'intro'; document.body.appendChild(introEl);
   var miniEl = document.createElement('div'); miniEl.id = 'mini'; document.body.appendChild(miniEl);
   var annEl = document.createElement('div'); annEl.id = 'ann'; annEl.setAttribute('aria-live', 'polite'); document.body.appendChild(annEl);

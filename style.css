@@ -255,3 +255,7 @@ body.is-hall .hall{max-width:none;margin:0;transform-origin:top left;padding:20p
 
 .hall .hhead .snd{font-size:20px;padding:12px 20px}
 @media (prefers-reduced-motion:no-preference){.hall .hhead .snd{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.05);box-shadow:0 0 0 8px rgba(220,182,92,.25)}}}
+
+#sndbar{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);display:none;z-index:60;background:linear-gradient(180deg,#e8c672,#c99c3c);color:#231a05;font-weight:700;font-size:min(3vh,26px);padding:1.4vh 2.4vw;border-radius:999px;box-shadow:0 0 0 6px rgba(220,182,92,.25);white-space:nowrap}
+#sndbar.on{display:block}
+@media (prefers-reduced-motion:no-preference){#sndbar.on{animation:sb 1.2s ease-in-out infinite}@keyframes sb{50%{box-shadow:0 0 0 14px rgba(220,182,92,.12)}}}
