@@ -527,6 +527,7 @@
         ? '<p><b class="gold-t">Рахунок приховано.</b> Гравці й великий екран бачать «?», а ти бачиш усе. Рахунок відкриється сам, коли натиснеш «Перейти до фіналу».</p><div class="sp"></div><button class="btn w" data-a="intro" data-n="' + it + '">Продовжити гру (показати рахунок)</button>'
         : '<p class="sm mut">Ховає бали команд від усіх, крім тебе, щоб зберегти інтригу до фіналу. Грати й нараховувати бали можна далі.</p><div class="sp"></div><button class="btn pri w" data-a="intro" data-n="' + (it + 100) + '">Остання гра (сховати рахунок)</button>') + '</div>';
     }
+    if (S.phase === 'lobby') h += '<div class="sec">Репетиція</div><div class="card gold"><p class="sm">Одним натиском розкидає всіх 11 гравців по командах (6 у твоїй, 5 в іншій) і починає гру, щоб ти могла поклацати пульт і подивитись усі екрани. Після проби натисни «Скинути всю гру» внизу.</p><div class="sp"></div><button class="btn pri w" data-a="rehearse">Тестовий запуск</button></div>';
     h += logHTML() + assignHTML();
     h += '<div class="sec">Таймер місій і завдань</div><div class="card">' +
       (S.timer_end ? '<div class="row"><div class="grow">' + (S.locked ? '<span class="timer">0:00</span>' : tm(S.timer_end)) + '</div><button class="btn sm bad" data-a="timer" data-m="0">Скинути</button></div>'
@@ -819,6 +820,20 @@
     var a = el.getAttribute('data-a'), g = function (k) { return el.getAttribute('data-' + k); };
     switch (a) {
       case 'm-no': closeModal(); break;
+      case 'rehearse':
+        (function () {
+          var mine = S.me.house || 's', myT = H[mine].team, hs = { A: ['g', 'h'], B: ['s', 'r'] }, oth = myT === 'A' ? 'B' : 'A';
+          var rest = S.players.filter(function (p) { return p.id !== S.me.id; }), jobs = [[S.me.id, mine]];
+          rest.forEach(function (p, i) { jobs.push([p.id, i < 5 ? hs[myT][i % 2] : hs[oth][i % 2]]); });
+          var step = function () {
+            var j = jobs.shift();
+            if (!j) return call('hg_start', {}).then(function () { ui.tab = 'host'; render(); });
+            return rpc('hg_assign', { k: K, pid: j[0], h: j[1] }).then(step);
+          };
+          toast('Готую тестову гру…');
+          step();
+        })();
+        break;
       case 'demo':
         if (!soundOn) { soundOn = true; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e4) { /* ok */ } loadClips(); render(); }
         announce(10, 'g', ['g']); announce(20, 's', ['s']); announce(10, 'h', ['h']); announce(20, 'r', ['r']);
