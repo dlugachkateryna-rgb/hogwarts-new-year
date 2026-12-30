@@ -677,7 +677,7 @@
       case 'm-no': closeModal(); break;
       case 'demo':
         if (!soundOn) { soundOn = true; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e4) { /* ok */ } loadClips(); render(); }
-        announce(10, 'g', ['g']); announce(40, 'A', T.A.hs); announce(20, 'B', T.B.hs);
+        announce(10, 'g', ['g']); announce(20, 's', ['s']); announce(10, 'h', ['h']); announce(20, 'r', ['r']);
         break;
       case 'fs': try { document.documentElement.requestFullscreen(); } catch (e3) { /* ok */ } break;
       case 'sound':
