@@ -907,6 +907,30 @@
   }, 500);
   setInterval(function () { if (!document.hidden) pull(); }, 2000);
   setInterval(function () { if (S && S.hall && S.phase === 'final') { ui.rv++; render(); } }, 10000);
+  // квідич: писк на останніх 10 секундах і сигнал «стоп» наприкінці (великий екран)
+  function tone(freq, len, vol, type) {
+    if (!soundOn || !actx) return;
+    try {
+      var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+      o.type = type || 'square'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+      g.gain.setValueAtTime(vol, t + len - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + len + 0.02);
+    } catch (e) { /* ok */ }
+  }
+  var beepEnd = 0, beepSec = null;
+  setInterval(function () {
+    var q = S && S.hall && S.quid;
+    if (!q || !q.active || !q.end) return;
+    if (q.end !== beepEnd) { beepEnd = q.end; beepSec = null; }
+    var left = q.end - (Date.now() + offset), sec = Math.ceil(left / 1000);
+    if (left <= -3000 || sec > 10) return;
+    if (sec === beepSec) return;
+    if (beepSec === null && sec <= 0) { beepSec = 0; return; } // сторінку відкрили вже після кінця
+    beepSec = sec;
+    if (sec >= 1) tone(sec <= 3 ? 1320 : 990, 0.14, 0.25);
+    else { tone(220, 1.3, 0.4, 'sawtooth'); tone(165, 1.3, 0.3, 'square'); }
+  }, 100);
   // під час квідичу великий екран оновлюється частіше
   setInterval(function () {
     var q = S && S.hall && S.quid;
