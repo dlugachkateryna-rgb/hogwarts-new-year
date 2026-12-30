@@ -252,3 +252,6 @@ body.is-hall .hall{max-width:none;margin:0;transform-origin:top left;padding:20p
 #intro .xp b{color:var(--gold2)}
 
 #ann.solid{background:radial-gradient(900px 500px at 50% 30%, #23284d 0%, transparent 70%), var(--bg)}
+
+.hall .hhead .snd{font-size:20px;padding:12px 20px}
+@media (prefers-reduced-motion:no-preference){.hall .hhead .snd{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.05);box-shadow:0 0 0 8px rgba(220,182,92,.25)}}}

@@ -209,11 +209,16 @@
     } catch (e) { /* без звуку теж працює */ }
   }
   // записані фрази: особисті бали (g10…r20) і влучання у квідичі (p10, p20, p40)
-  var CLIPS = {}, CLIP_KEYS = ['g10', 'g20', 'h10', 'h20', 's10', 's20', 'r10', 'r20', 'p10', 'p20', 'p40', 'm10', 'intro', 'rule3', 'rule4', 'rule5', 'rule6', 'rule7', 'scores', 'win', 'drum', 'nameA', 'nameB'];
+  var CLIPS = {}, CLIP_KEYS = ['g10', 'g20', 'h10', 'h20', 's10', 's20', 'r10', 'r20', 'p10', 'p20', 'p40', 'm10', 'intro', 'rule3', 'rule4', 'rule5', 'rule6', 'rule7', 'scores', 'win', 'drum', 'nameA', 'nameB', 'welcome'];
   function loadClips() {
     CLIP_KEYS.forEach(function (k) {
       if (CLIPS[k]) return;
-      try { var a = new Audio('audio/' + k + '.mp3'); a.preload = 'auto'; a.load(); CLIPS[k] = a; } catch (e) { /* ok */ }
+      try {
+        var a = new Audio('audio/' + k + '.mp3'); a.preload = 'auto'; a.muted = true; CLIPS[k] = a;
+        var pr = a.play();
+        var un = function () { try { a.pause(); a.currentTime = 0; } catch (e) { /* ok */ } a.muted = false; };
+        if (pr && pr.then) pr.then(un, function () { a.muted = false; }); else un();
+      } catch (e) { /* ok */ }
     });
   }
   function clip(k) {
@@ -520,9 +525,12 @@
     var h = '', q = S.quid || {}, st = S.potion.stage, it = slideNo(), sec = secretOn();
     if (S.phase === 'play') {
       h += '<div class="sec">Вступ на великому екрані</div><div class="card"><p class="sm mut">Що зараз показує великий екран поверх рахунку.</p><div class="sp"></div><div class="btns">' +
-        [[1, 'Правила місій'], [2, 'Вибір гравця ×2'], [3, 'Конкурси та завдання'], [4, 'Зіпсована паличка'], [5, 'Лабіринт'], [6, 'Квідич'], [7, 'Зіллєваріння'], [0, 'Сховати']].map(function (x) {
+        [[8, 'Вступ'], [1, 'Правила місій'], [2, 'Вибір гравця ×2'], [3, 'Конкурси та завдання'], [4, 'Зіпсована паличка'], [5, 'Лабіринт'], [6, 'Квідич'], [7, 'Зіллєваріння'], [0, 'Сховати']].map(function (x) {
           return '<button class="btn sm' + (it === x[0] ? ' pri' : '') + '" data-a="intro" data-n="' + (x[0] + (sec ? 100 : 0)) + '" aria-pressed="' + (it === x[0]) + '">' + x[1] + '</button>';
-        }).join('') + '</div></div>' + doubleHTML();
+        }).join('') + '</div>' + (function () {
+          var order = [8, 1, 3, 0], ix = order.indexOf(it), nx = ix >= 0 && ix < order.length - 1 ? order[ix + 1] : null;
+          return nx === null ? '' : '<div class="sp"></div><button class="btn pri w" data-a="intro" data-n="' + (nx + (sec ? 100 : 0)) + '">Далі: ' + (nx === 0 ? 'сховати слайди й почати' : SL[nx].t) + '</button>';
+        })() + '<p class="sm mut" style="margin-top:8px">Порядок на початку: вступ, таємні місії, конкурси та завдання. Після цього запусти таймер нижче.</p></div>' + doubleHTML();
       h += '<div class="sec">Остання гра</div><div class="card' + (sec ? ' gold' : '') + '">' + (sec
         ? '<p><b class="gold-t">Рахунок приховано.</b> Гравці й великий екран бачать «?», а ти бачиш усе. Рахунок відкриється сам, коли натиснеш «Перейти до фіналу».</p><div class="sp"></div><button class="btn w" data-a="intro" data-n="' + it + '">Продовжити гру (показати рахунок)</button>'
         : '<p class="sm mut">Ховає бали команд від усіх, крім тебе, щоб зберегти інтригу до фіналу. Грати й нараховувати бали можна далі.</p><div class="sp"></div><button class="btn pri w" data-a="intro" data-n="' + (it + 100) + '">Остання гра (сховати рахунок)</button>') + '</div>';
@@ -618,7 +626,7 @@
   // ---------- велика зала ----------
   function hallHTML() {
     var h = '<div class="hall"><div class="hhead"><img src="img/crest.jpg?v=2" alt=""><h1>Новорічний кубок</h1>' +
-      (soundOn ? '' : '<button class="btn sm pri" data-a="sound">Увімкнути звук</button>') +
+      (soundOn ? '' : '<button class="btn pri snd" data-a="sound">Звук вимкнено. Клацни будь-де на цьому екрані</button>') +
       (document.fullscreenElement || !document.documentElement.requestFullscreen ? '' : '<button class="btn sm" data-a="fs">На весь екран</button>') +
       (S.phase === 'lobby' ? '<button class="btn sm" data-a="demo">Тест оголошення</button>' : '');
     if (S.phase !== 'final') {
@@ -661,6 +669,12 @@
   }
 
   var SL = {
+    8: { t: 'Ласкаво просимо до Гоґвортсу', clip: 'welcome', li: [
+      'Вітаємо на Новорічному кубку Гоґвортсу! Сьогодні ви не просто гості, а чарівники двох команд.',
+      'Ґрифіндор і Гафелпаф проти Слизерину й Рейвенклову. Дружба дружбою, а Кубок один.',
+      'Увесь вечір ви заробляєте бали: таємними місіями, загадками й конкурсами.',
+      'Ведуча бачить усе. Бали вона дає щедро, а знімає із задоволенням.',
+      'Наприкінці ночі одна команда підніме Кубок, а інша вдаватиме, що їй і не дуже хотілося.'] },
     1: { t: 'Таємні місії', clip: 'intro', li: [
       'Кожен чарівник отримав у телефоні дві таємні місії. Обидві стосуються однієї людини, вашої цілі.',
       'За кожну виконану місію ваша команда отримує 10 балів. Виконали — поставте галочку в телефоні.',
@@ -814,6 +828,17 @@
     else ui[d] = t.value;
   });
 
+  function hideSlide() { if (S && slideNo()) call('hg_intro', { n: secretOn() ? 100 : 0 }); }
+  function enableSound() {
+    if (soundOn) return;
+    soundOn = true;
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e2) { /* ok */ }
+    loadClips();
+    tone(880, 0.15, 0.2, 'sine');
+    render();
+  }
+  document.addEventListener('click', function () { if (S && S.hall && !soundOn) enableSound(); }, true);
+  document.addEventListener('keydown', function () { if (S && S.hall && !soundOn) enableSound(); }, true);
   document.addEventListener('click', function (e) {
     var el = e.target.closest && e.target.closest('[data-a]');
     if (!el || el.disabled) return;
@@ -827,7 +852,7 @@
           rest.forEach(function (p, i) { jobs.push([p.id, i < 5 ? hs[myT][i % 2] : hs[oth][i % 2]]); });
           var step = function () {
             var j = jobs.shift();
-            if (!j) return call('hg_start', {}).then(function () { ui.tab = 'host'; render(); });
+            if (!j) return call('hg_start', {}).then(function () { return call('hg_intro', { n: 8 }); }).then(function () { ui.tab = 'host'; render(); });
             return rpc('hg_assign', { k: K, pid: j[0], h: j[1] }).then(step);
           };
           toast('Готую тестову гру…');
@@ -839,11 +864,7 @@
         announce(10, 'g', ['g']); announce(20, 's', ['s']); announce(10, 'h', ['h']); announce(20, 'r', ['r']);
         break;
       case 'fs': try { document.documentElement.requestFullscreen(); } catch (e3) { /* ok */ } break;
-      case 'sound':
-        soundOn = true;
-        try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e2) { /* ok */ }
-        loadClips();
-        render(); break;
+      case 'sound': enableSound(); break;
       case 'm-yes': var f = modalYes; closeModal(); if (f) f(); break;
       case 'go': ui.tab = g('tab'); render(); window.scrollTo(0, 0); break;
       case 'house': act('house', { house: g('h') }); break;
@@ -851,7 +872,7 @@
         rpc('hg_assign', { k: K, pid: +g('id'), h: g('h') || null }).then(function (r) { if (r && r.error) toast(r.error); if (r && r.message) toast('Не вдалося змінити'); pull(); }, function () { toast('Немає зв’язку. Спробуй ще раз.'); });
         break;
       case 'double': call('hg_double', { pid: +g('id') }); break;
-      case 'start': call('hg_start', {}); break;
+      case 'start': call('hg_start', {}).then(function (r) { if (r && r.ok) call('hg_intro', { n: 8 }); }); break;
       case 'intro': call('hg_intro', { n: +g('n') }); break;
       case 'mission': act('mission', { n: +g('n'), done: !S.me['d' + g('n')] }); break;
       case 'q-open': ui.openQ = ui.openQ === +g('id') ? null : +g('id'); render(); break;
@@ -891,15 +912,20 @@
         if (!(m > 0)) { toast('Впиши кількість хвилин'); break; }
         act('timer', { minutes: m }).then(function () { ui.mins = ''; });
         break;
-      case 'contest': act('contest', { name: g('n') }); break;
+      case 'contest':
+        (function (nm) {
+          var sl = { 'Зіпсована паличка': 4, 'Лабіринт Тричаклунського турніру': 5 }[nm], base = secretOn() ? 100 : 0;
+          act('contest', { name: nm }).then(function () { if (sl) call('hg_intro', { n: sl + base }); });
+        })(g('n'));
+        break;
       case 'contest-custom':
         if (!ui.cname.trim()) { toast('Впиши назву конкурсу'); break; }
         act('contest', { name: ui.cname.trim() }).then(function () { ui.cname = ''; });
         break;
-      case 'point': act('point', { team: g('t'), pts: +g('p') || 1 }); break;
+      case 'point': act('point', { team: g('t'), pts: +g('p') || 1 }).then(hideSlide); break;
       case 'undo': act('undo'); break;
       case 'bonus': act('point', { team: g('t'), pts: +g('p'), label: 'Бонуси та штрафи' }); break;
-      case 'quid-start': act('quid_start', { team: g('t') }); break;
+      case 'quid-start': act('quid_start', { team: g('t') }).then(hideSlide); break;
       case 'quid-ring': act('point', { team: g('t'), pts: +g('p'), label: 'Квідич' }); break;
       case 'quid-reset': ask('Скинути квідич?', 'Усі бали за квідич буде стерто.', 'Скинути', function () { var keep = secretOn(); act('quid_reset').then(function () { if (keep) call('hg_intro', { n: 100 }); }); }); break;
       case 'final': ask('Перейти до фіналу?', 'Усі побачать чужі місії та підсумок.', 'До фіналу', function () { act('final').then(function () { ui.tab = 'mis'; render(); }); }); break;
