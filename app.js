@@ -100,6 +100,13 @@
       return pull().then(function () { return r; });
     }).catch(function () { ui.busy = false; toast('Немає зв’язку. Спробуй ще раз.'); return {}; });
   }
+  function call(fn, body) {
+    body.k = K;
+    return rpc(fn, body).then(function (r) {
+      if (r && r.error) toast(r.error); else if (r && r.message) toast('Не вдалося. Спробуй ще раз.');
+      return pull().then(function () { return r; });
+    }, function () { toast('Немає зв’язку. Спробуй ще раз.'); return {}; });
+  }
   function setDot() {
     var d = document.getElementById('dot');
     if (d) d.className = 'dot' + (online ? ' on' : '');
@@ -196,7 +203,7 @@
     } catch (e) { /* без звуку теж працює */ }
   }
   // записані фрази: особисті бали (g10…r20) і влучання у квідичі (p10, p20, p40)
-  var CLIPS = {}, CLIP_KEYS = ['g10', 'g20', 'h10', 'h20', 's10', 's20', 'r10', 'r20', 'p10', 'p20', 'p40'];
+  var CLIPS = {}, CLIP_KEYS = ['g10', 'g20', 'h10', 'h20', 's10', 's20', 'r10', 'r20', 'p10', 'p20', 'p40', 'intro'];
   function loadClips() {
     CLIP_KEYS.forEach(function (k) {
       if (CLIPS[k]) return;
@@ -249,7 +256,7 @@
   }
   function topHTML() {
     var me = S.me;
-    return '<div class="top"><img class="crest" src="img/crest.jpg" alt=""><div class="ttl"><b>Новорічний кубок</b>' +
+    return '<div class="top"><img class="crest" src="img/crest.jpg?v=2" alt=""><div class="ttl"><b>Новорічний кубок</b>' +
       '<span><span id="dot" class="dot' + (online ? ' on' : '') + '"></span> ' + (me.host ? 'ведуча' : 'гравець') + '</span></div>' +
       '<div class="me">' + (me.house ? crest(me.house) : '') + esc(me.name) + '</div></div>';
   }
@@ -268,7 +275,6 @@
     h += '<div class="card"><div class="lbl" style="text-align:center">Баланс команд</div><div class="bal">' + a + ' : ' + b + '</div><div class="sp"></div>';
     if (!a || !b) h += '<div class="note">Чекаємо, поки в обох командах з’являться гравці.</div>';
     else if (d > 1) h += '<div class="note warn">Команди нерівні. Гра не почнеться, доки хтось не перейде до команди «' + T[a > b ? 'B' : 'A'].n + '».</div>';
-    else if (d === 1 && !S.double_id) h += '<div class="note warn">Команда «' + T[S.small].n + '» має обрати гравця з подвоєними балами.</div>';
     else h += '<div class="note good">Команди готові. Чекаємо на старт від ведучої.</div>';
     return h + '</div>';
   }
@@ -284,18 +290,22 @@
         '<b>' + H[k].n + '</b><span>' + n + ' тут · команда ' + (H[k].team === 'A' ? '1' : '2') + '</span></button>';
     }).join('') + '</div>';
     h += balanceHTML();
-    if (S.small) {
-      var mine = me.team === S.small;
-      h += '<div class="card"><h3>Подвоєні бали</h3><p class="sm mut">У меншій команді один гравець отримує за кожну місію 20 балів замість 10.</p><div class="sp"></div>';
-      if (mine) h += '<div class="chips">' + team(S.small).map(function (p) {
-        return '<button class="chip' + (S.double_id === p.id ? ' on' : '') + '" data-a="double" data-id="' + p.id + '">' + esc(p.name) + '</button>';
-      }).join('') + '</div>';
-      else h += '<p>' + (S.double_id ? 'Обрано: <b class="gold-t">' + esc(pname(S.double_id)) + '</b>' : 'Команда «' + T[S.small].n + '» ще обирає.') + '</p>';
-      h += '</div>';
-    }
     h += rosterHTML();
     if (me.host) h += '<button class="btn pri w" data-a="start">Почати гру</button>';
     return h;
+  }
+
+  function doubleHTML() {
+    var me = S.me;
+    if (!S.small || S.phase !== 'play') return '';
+    if (S.timer_end) return '';
+    var can = me.team === S.small || me.host;
+    var h = '<div class="card gold"><h3>Подвоєні бали</h3><p class="sm">У команді «' + T[S.small].n + '» менше людей, тому один її гравець отримує за кожну особисту місію 20 балів замість 10. Обрати можна, доки не запущено таймер.</p><div class="sp"></div>';
+    if (can) h += '<div class="chips">' + team(S.small).map(function (p) {
+      return '<button class="chip' + (S.double_id === p.id ? ' on' : '') + '" data-a="double" data-id="' + p.id + '" aria-pressed="' + (S.double_id === p.id) + '">' + esc(p.name) + '</button>';
+    }).join('') + '</div>';
+    else h += '<p>' + (S.double_id ? 'Обрано: <b class="gold-t">' + esc(pname(S.double_id)) + '</b>' : 'Команда ще обирає.') + '</p>';
+    return h + '</div>';
   }
 
   // ---------- місії ----------
@@ -305,7 +315,7 @@
     return '<div class="card"><div class="lbl">Таймер</div><p class="mut">Ведуча ще не запустила відлік. Виконувати місії вже можна.</p></div>';
   }
   function missionsHTML() {
-    var me = S.me, h = timerCard(), dis = S.locked || S.phase !== 'play';
+    var me = S.me, h = timerCard() + doubleHTML(), dis = S.locked || S.phase !== 'play';
     if (!me.house) return h + '<div class="card"><p>Спершу обери факультет.</p><div class="sp"></div><div class="btns">' + ['g', 'h', 's', 'r'].map(function (k) {
       return '<button class="btn sm" data-a="house" data-h="' + k + '">' + H[k].n + '</button>';
     }).join('') + '</div></div>';
@@ -318,7 +328,7 @@
         '<div class="grow"><div class="lbl">Місія ' + n + ' · ' + bal(me.mult * 10) + '</div><p>' + esc(me['m' + n]) + '</p>' +
         (n === 2 ? '<p class="sm mut" style="margin-top:4px">Просити «скажи це слово» не можна.</p>' : '') + '</div></div></div>';
     });
-    if (me.same_team) h += '<div class="note warn">Твоя ціль у твоїй команді. Бал зараховується, якщо є фото чи відео в телефоні або свідок із команди суперників.</div><div class="sp"></div>';
+    if (me.same_team) h += '<div class="note warn">Твоя ціль у твоїй команді. Бал зараховується, лише якщо є свідок із команди суперників, який бачив, що місію виконано.</div><div class="sp"></div>';
     h += '<p class="sm mut">Ціль не має здогадатися, що це місія. У фіналі всі місії розкриються, і бал можуть скасувати.</p>';
     return h;
   }
@@ -478,7 +488,14 @@
       }).join('') + '<p class="sm mut" style="margin-top:6px">Ґ Ґрифіндор, Г Гафелпаф, С Слизерин, Р Рейвенклов.</p></div>';
   }
   function hostHTML() {
-    var h = logHTML() + assignHTML(), q = S.quid || {}, st = S.potion.stage;
+    var h = '', q = S.quid || {}, st = S.potion.stage, it = q.intro || 0;
+    if (S.phase === 'play') {
+      h += '<div class="sec">Вступ на великому екрані</div><div class="card"><p class="sm mut">Що зараз показує великий екран поверх рахунку.</p><div class="sp"></div><div class="btns">' +
+        [[1, 'Правила місій'], [2, 'Вибір гравця ×2'], [0, 'Сховати']].map(function (x) {
+          return '<button class="btn sm' + (it === x[0] ? ' pri' : '') + '" data-a="intro" data-n="' + x[0] + '" aria-pressed="' + (it === x[0]) + '">' + x[1] + '</button>';
+        }).join('') + '</div></div>' + doubleHTML();
+    }
+    h += logHTML() + assignHTML();
     h += '<div class="sec">Таймер місій і завдань</div><div class="card">' +
       (S.timer_end ? '<div class="row"><div class="grow">' + (S.locked ? '<span class="timer">0:00</span>' : tm(S.timer_end)) + '</div><button class="btn sm bad" data-a="timer" data-m="0">Скинути</button></div>'
         : '<p class="sm mut">Обери тривалість. Відлік стартує одразу і видно всім. Коли він закінчиться, місії та додаткові завдання заблокуються.</p><div class="sp"></div>' +
@@ -551,7 +568,7 @@
           (v ? '<span class="badge no">Бал скасовано</span>' : d ? '<span class="badge ok">Виконано · ' + bal(r.mult * 10) + '</span>' : '<span class="badge">Не виконано</span>') + '</span>' +
           (host && d ? '<button class="btn sm ' + (v ? '' : 'bad') + '" data-a="void" data-id="' + r.id + '" data-n="' + n + '" data-v="' + (v ? 0 : 1) + '">' + (v ? 'Повернути бал' : 'Скасувати бал') + '</button>' : '') + '</div></div>';
       });
-      if (r.same_team) h += '<p class="sm mut">Ціль зі своєї команди: потрібен доказ або свідок-суперник.</p>';
+      if (r.same_team) h += '<p class="sm mut">Ціль зі своєї команди: потрібен свідок із команди суперників.</p>';
       return h + '</div>';
     }).join('');
   }
@@ -562,7 +579,7 @@
 
   // ---------- велика зала ----------
   function hallHTML() {
-    var h = '<div class="hall"><div class="hhead"><img src="img/crest.jpg" alt=""><h1>Новорічний кубок</h1>' +
+    var h = '<div class="hall"><div class="hhead"><img src="img/crest.jpg?v=2" alt=""><h1>Новорічний кубок</h1>' +
       (soundOn ? '' : '<button class="btn sm pri" data-a="sound">Увімкнути звук</button>') +
       (document.fullscreenElement || !document.documentElement.requestFullscreen ? '' : '<button class="btn sm" data-a="fs">На весь екран</button>') +
       (S.phase === 'lobby' ? '<button class="btn sm" data-a="demo">Тест оголошення</button>' : '');
@@ -605,6 +622,30 @@
     return h + '</div>';
   }
 
+  var lastIntro = 0;
+  function introRender() {
+    var el = document.getElementById('intro'), it = S && S.hall && S.phase === 'play' ? ((S.quid || {}).intro || 0) : 0, h = '';
+    if (!el) return;
+    if (it === 1) {
+      h = '<div class="ib"><img src="img/crest.jpg?v=2" alt=""><h1>Таємні місії</h1><ul>' +
+        '<li>У кожного в телефоні дві таємні місії. Обидві стосуються однієї людини, вашої цілі.</li>' +
+        '<li>Кожна виконана місія приносить вашій команді 10 балів. Виконали — поставте галочку в телефоні.</li>' +
+        '<li>Нікому не кажіть, яка у вас місія і хто ваша ціль. Навіть своїй команді.</li>' +
+        '<li>Якщо ваша ціль у вашій же команді, потрібен свідок із команди суперників, який бачив, що місію виконано.</li>' +
+        '<li>Таймер у кутку цього екрана і в телефоні показує, скільки часу лишилось.</li></ul></div>';
+    } else if (it === 2 && S.small) {
+      h = '<div class="ib">' + crests(S.small) + '<h1>' + T[S.small].n + '</h1><p class="big">Вас менше, тому оберіть одного гравця.<br>Він отримуватиме за кожну особисту місію <b>20 балів замість 10</b>.</p>' +
+        '<p class="pick">' + (S.double_id ? 'Обрано: <b>' + esc(pname(S.double_id)) + '</b>' : 'Оберіть у телефоні на вкладці «Місії»') + '</p></div>';
+    } else if (it === 2) {
+      h = '<div class="ib"><h1>Команди рівні</h1><p class="big">Подвоєні бали сьогодні не потрібні.</p></div>';
+    }
+    if (el.innerHTML !== h) el.innerHTML = h;
+    el.className = h ? 'on' : '';
+    if (it === 1 && lastIntro !== 1) clip('intro');
+    if (it !== 1 && lastIntro === 1 && CLIPS.intro) { try { CLIPS.intro.pause(); } catch (e) { /* ok */ } }
+    lastIntro = it;
+  }
+
   // велика зала завжди вміщається в один екран, без прокрутки
   function fit() {
     var el = document.querySelector('.hall'), k = 1, i, hgt;
@@ -627,7 +668,7 @@
     if (fid && ae.tagName === 'INPUT') { try { ss = ae.selectionStart; se = ae.selectionEnd; } catch (e) { /* ok */ } }
     var h;
     if (!K || !S || S.error) {
-      h = '<div class="wrap"><div class="card gold" style="margin-top:20vh;text-align:center"><img src="img/crest.jpg" alt="" style="width:120px;border-radius:16px"><div class="sp"></div><h2>' +
+      h = '<div class="wrap"><div class="card gold" style="margin-top:20vh;text-align:center"><img src="img/crest.jpg?v=2" alt="" style="width:120px;border-radius:16px"><div class="sp"></div><h2>' +
         (!K || (S && S.error) ? 'Потрібне персональне посилання' : 'Відчиняємо ворота замку…') + '</h2>' +
         (!K || (S && S.error) ? '<p class="mut">Відкрий посилання, яке надіслала тобі Катя.</p>' : '') + '</div></div>';
     } else if (S.hall) {
@@ -652,6 +693,7 @@
     $app.innerHTML = h;
     document.body.className = S && S.hall ? 'is-hall' : '';
     fit();
+    introRender();
     if (fid) {
       var el = document.getElementById(fid);
       if (el) { el.focus(); if (ss != null) { try { el.setSelectionRange(ss, se); } catch (e) { /* ok */ } } }
@@ -691,8 +733,9 @@
       case 'assign':
         rpc('hg_assign', { k: K, pid: +g('id'), h: g('h') || null }).then(function (r) { if (r && r.error) toast(r.error); if (r && r.message) toast('Не вдалося змінити'); pull(); }, function () { toast('Немає зв’язку. Спробуй ще раз.'); });
         break;
-      case 'double': act('double', { id: +g('id') }); break;
-      case 'start': act('start'); break;
+      case 'double': call('hg_double', { pid: +g('id') }); break;
+      case 'start': call('hg_start', {}); break;
+      case 'intro': call('hg_intro', { n: +g('n') }); break;
       case 'mission': act('mission', { n: +g('n'), done: !S.me['d' + g('n')] }); break;
       case 'q-open': ui.openQ = ui.openQ === +g('id') ? null : +g('id'); render(); break;
       case 'q-pick': ui.pick[+g('id')] = +g('j'); render(); break;
@@ -768,6 +811,7 @@
     if (q && q.active && q.end > Date.now() + offset && !document.hidden) pull();
   }, 700);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
+  var introEl = document.createElement('div'); introEl.id = 'intro'; document.body.appendChild(introEl);
   var miniEl = document.createElement('div'); miniEl.id = 'mini'; document.body.appendChild(miniEl);
   var annEl = document.createElement('div'); annEl.id = 'ann'; annEl.setAttribute('aria-live', 'polite'); document.body.appendChild(annEl);
   render();
