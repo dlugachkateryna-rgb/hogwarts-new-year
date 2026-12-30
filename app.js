@@ -177,7 +177,11 @@
           (l === 'Квідич' && q.active && q.end > s.now);
         if (hold) return;
         if (l === 'Бонуси та штрафи') ['A', 'B'].forEach(function (t) { if (pend[l][t]) announce(pend[l][t], t, T[t].hs); });
-        else if (pend[l].A || pend[l].B) { queue.push({ sum: true }); if (!playing) nextAnn(); }
+        else if (pend[l].A || pend[l].B) {
+          var go = function () { queue.push({ sum: true }); if (!playing) nextAnn(); };
+          // після квідичу чекаємо, доки стихне сигнал «стоп»
+          if (l === 'Квідич') setTimeout(go, 1500); else go();
+        }
         delete pend[l];
       });
     }
@@ -987,7 +991,7 @@
     if (beepSec === null && sec <= 0) { beepSec = 0; return; } // сторінку відкрили вже після кінця
     beepSec = sec;
     if (sec >= 1) tone(sec <= 3 ? 1320 : 990, 0.14, 0.25);
-    else { tone(220, 1.3, 0.4, 'sawtooth'); tone(165, 1.3, 0.3, 'square'); }
+    else { tone(440, 0.55, 0.28, 'triangle'); tone(330, 0.55, 0.2, 'triangle'); }
   }, 100);
   // під час квідичу великий екран оновлюється частіше
   setInterval(function () {
