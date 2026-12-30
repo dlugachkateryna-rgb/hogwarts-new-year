@@ -228,7 +228,7 @@
     var a = queue.shift(), el = document.getElementById('ann');
     if (a && a.sum) {
       // кінець конкурсу: одразу підсумок із голосом
-      if (queue.length && queue[0].sum) return nextAnn();
+      if ((queue.length && queue[0].sum) || secretOn()) return nextAnn();
       playing = true; sumShown = true;
       if (el && S && S.scores) { el.innerHTML = sumHTML(); el.className = 'on'; }
       clip('scores');
@@ -236,7 +236,7 @@
       return;
     }
     if (!a) {
-      if (!sumShown && el && S && S.scores) {
+      if (!sumShown && el && S && S.scores && !secretOn()) {
         sumShown = true;
         el.innerHTML = sumHTML();
         el.className = 'on';
@@ -257,6 +257,11 @@
     setTimeout(nextAnn, 3000);
   }
 
+  // «Остання гра»: рахунок прихований від усіх, крім ведучої, до фіналу
+  function secretOn() { return !!S && S.phase !== 'final' && Math.floor((((S.quid || {}).intro) || 0) / 100) === 1; }
+  function hid() { return secretOn() && !(S.me && S.me.host); }
+  function slideNo() { return (((S.quid || {}).intro) || 0) % 100; }
+
   // ---------- спільні блоки ----------
   function scoreHTML(hall) {
     var my = S.me && S.me.team;
@@ -264,9 +269,10 @@
       var x = S.scores[t];
       return '<div class="t ' + t + (my === t ? ' mine' : '') + '">' + crests(t) +
         (hall ? '<div class="tn">' + T[t].n + '</div>' : '') +
-        '<div class="tot" aria-label="Разом ' + x.total + '">' + x.total + '</div>' +
+        (hid() ? '<div class="tot" aria-label="Рахунок приховано">?</div><div class="br" style="display:block;text-align:center">Рахунок приховано до фіналу</div>'
+          : '<div class="tot" aria-label="Разом ' + x.total + '">' + x.total + '</div>' +
         '<div class="br"><span>Конкурси</span><b>' + x.contests + '</b><span>Додаткові завдання</span><b>' + x.quiz +
-        '</b><span>Таємні місії</span><b>' + x.missions + '</b></div>' +
+        '</b><span>Таємні місії</span><b>' + x.missions + '</b></div>') +
         (hall ? '<div class="nm">' + team(t).map(function (p) { return esc(p.name); }).join(' · ') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
   }
@@ -378,6 +384,7 @@
 
   // ---------- конкурси ----------
   function detailRows() {
+    if (hid()) return '<p class="mut">Рахунок приховано до фіналу.</p>';
     return (S.scores.detail || []).map(function (d) {
       return '<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span class="grow">' + esc(d.label) + '</span><b>' + d.A + ' : ' + d.B + '</b></div>';
     }).join('');
@@ -389,7 +396,7 @@
     var run = q.active && q.end > Date.now() + offset;
     var h = '<div class="card"><' + (hall ? 'h2' : 'h3') + '>Квідич</' + (hall ? 'h2' : 'h3') + '>';
     if (q.active) h += '<p class="mut">Кидає команда «' + T[q.active].n + '»</p>' + tm(q.end, hall ? 'big-t' : 'timer') + (run ? '' : '<p class="sm mut">Час вийшов</p>');
-    h += '<div class="sp"></div><div class="row"><span class="grow">Бали за влучання</span><b style="font-size:' + (hall ? 34 : 20) + 'px">' + d.A + ' : ' + d.B + '</b></div>' +
+    h += '<div class="sp"></div><div class="row"><span class="grow">Бали за влучання</span><b style="font-size:' + (hall ? 34 : 20) + 'px">' + (hid() ? '? : ?' : d.A + ' : ' + d.B) + '</b></div>' +
       '<p class="sm mut">Велике кільце 10, середнє 20, найменше 40.</p>';
     return h + '</div>';
   }
@@ -468,7 +475,7 @@
     var h = '';
     if (S.contest) {
       var d = (S.scores.detail || []).filter(function (x) { return x.label === S.contest; })[0] || { A: 0, B: 0 };
-      h += '<div class="card gold"><div class="lbl">Зараз іде конкурс</div><h2>' + esc(S.contest) + '</h2><div class="sp"></div><div class="bal">' + d.A + ' : ' + d.B + '</div></div>';
+      h += '<div class="card gold"><div class="lbl">Зараз іде конкурс</div><h2>' + esc(S.contest) + '</h2><div class="sp"></div><div class="bal">' + (hid() ? '? : ?' : d.A + ' : ' + d.B) + '</div></div>';
     }
     h += quidHTML(false) + potionHTML();
     var rows = detailRows();
@@ -504,12 +511,15 @@
       }).join('') + '<p class="sm mut" style="margin-top:6px">Ґ Ґрифіндор, Г Гафелпаф, С Слизерин, Р Рейвенклов.</p></div>';
   }
   function hostHTML() {
-    var h = '', q = S.quid || {}, st = S.potion.stage, it = q.intro || 0;
+    var h = '', q = S.quid || {}, st = S.potion.stage, it = slideNo(), sec = secretOn();
     if (S.phase === 'play') {
       h += '<div class="sec">Вступ на великому екрані</div><div class="card"><p class="sm mut">Що зараз показує великий екран поверх рахунку.</p><div class="sp"></div><div class="btns">' +
         [[1, 'Правила місій'], [2, 'Вибір гравця ×2'], [3, 'Додаткові завдання'], [4, 'Зіпсована паличка'], [5, 'Лабіринт'], [6, 'Квідич'], [7, 'Зіллєваріння'], [0, 'Сховати']].map(function (x) {
-          return '<button class="btn sm' + (it === x[0] ? ' pri' : '') + '" data-a="intro" data-n="' + x[0] + '" aria-pressed="' + (it === x[0]) + '">' + x[1] + '</button>';
+          return '<button class="btn sm' + (it === x[0] ? ' pri' : '') + '" data-a="intro" data-n="' + (x[0] + (sec ? 100 : 0)) + '" aria-pressed="' + (it === x[0]) + '">' + x[1] + '</button>';
         }).join('') + '</div></div>' + doubleHTML();
+      h += '<div class="sec">Остання гра</div><div class="card' + (sec ? ' gold' : '') + '">' + (sec
+        ? '<p><b class="gold-t">Рахунок приховано.</b> Гравці й великий екран бачать «?», а ти бачиш усе. Рахунок відкриється сам, коли натиснеш «Перейти до фіналу».</p><div class="sp"></div><button class="btn w" data-a="intro" data-n="' + it + '">Продовжити гру (показати рахунок)</button>'
+        : '<p class="sm mut">Ховає бали команд від усіх, крім тебе, щоб зберегти інтригу до фіналу. Грати й нараховувати бали можна далі.</p><div class="sp"></div><button class="btn pri w" data-a="intro" data-n="' + (it + 100) + '">Остання гра (сховати рахунок)</button>') + '</div>';
     }
     h += logHTML() + assignHTML();
     h += '<div class="sec">Таймер місій і завдань</div><div class="card">' +
@@ -625,15 +635,15 @@
       var left = '', right = '';
       if (S.contest) {
         var d = (S.scores.detail || []).filter(function (x) { return x.label === S.contest; })[0] || { A: 0, B: 0 };
-        left += '<div class="card gold"><div class="mut">Зараз іде конкурс</div><h2>' + esc(S.contest) + '</h2><div class="big-t">' + d.A + ' : ' + d.B + '</div></div>';
+        left += '<div class="card gold"><div class="mut">Зараз іде конкурс</div><h2>' + esc(S.contest) + '</h2><div class="big-t">' + (hid() ? '? : ?' : d.A + ' : ' + d.B) + '</div></div>';
       }
       left += quidHTML(true);
       if (S.potion.stage === 'brew') left += '<div class="card"><h2>Зіллєваріння</h2><p>Команди варять і куштують. Рецепти: ' + (S.potion.A.recipe_done ? '✓' : '…') + ' / ' + (S.potion.B.recipe_done ? '✓' : '…') +
         ' · здогадки: ' + (S.potion.A.guess_done ? '✓' : '…') + ' / ' + (S.potion.B.guess_done ? '✓' : '…') + '</p></div>';
-      var det = S.scores.detail || [];
+      var det = hid() ? [] : (S.scores.detail || []);
       right += '<div class="card"><h2>Конкурси</h2>' + (det.length ? '<table>' + det.map(function (x) {
         return '<tr><td>' + esc(x.label) + '</td><td class="n">' + x.A + '</td><td class="n">' + x.B + '</td></tr>';
-      }).join('') + '</table>' : '<p class="mut">Балів за конкурси ще немає</p>') + '</div>';
+      }).join('') + '</table>' : '<p class="mut">' + (hid() ? 'Остання гра: рахунок приховано до фіналу' : 'Балів за конкурси ще немає') + '</p>') + '</div>';
       if (S.potion.stage === 'review') h += '<h2>Зіллєваріння · перевірка</h2><div class="cols">' + potionReview(false) + '</div>';
       else h += '<div class="cols"><div>' + (left || rosterHTML()) + '</div><div>' + right + '</div></div>';
     }
@@ -680,7 +690,7 @@
   };
   var lastIntro = 0, lastPhase = null;
   function introRender() {
-    var el = document.getElementById('intro'), it = S && S.hall && S.phase === 'play' ? ((S.quid || {}).intro || 0) : 0, h = '';
+    var el = document.getElementById('intro'), it = S && S.hall && S.phase === 'play' ? slideNo() : 0, h = '';
     if (!el) return;
     if (SL[it]) {
       h = '<div class="ib"><img src="img/crest.jpg?v=2" alt=""><h1>' + SL[it].t + '</h1><ul>' + SL[it].li.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
@@ -845,7 +855,7 @@
       case 'bonus': act('point', { team: g('t'), pts: +g('p'), label: 'Бонуси та штрафи' }); break;
       case 'quid-start': act('quid_start', { team: g('t') }); break;
       case 'quid-ring': act('point', { team: g('t'), pts: +g('p'), label: 'Квідич' }); break;
-      case 'quid-reset': ask('Скинути квідич?', 'Усі бали за квідич буде стерто.', 'Скинути', function () { act('quid_reset'); }); break;
+      case 'quid-reset': ask('Скинути квідич?', 'Усі бали за квідич буде стерто.', 'Скинути', function () { var keep = secretOn(); act('quid_reset').then(function () { if (keep) call('hg_intro', { n: 100 }); }); }); break;
       case 'final': ask('Перейти до фіналу?', 'Усі побачать чужі місії та підсумок.', 'До фіналу', function () { act('final').then(function () { ui.tab = 'mis'; render(); }); }); break;
       case 'unfinal': act('play'); break;
       case 'void': act('void', { id: +g('id'), n: +g('n'), v: g('v') === '1' }); break;
