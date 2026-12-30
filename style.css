@@ -209,3 +209,9 @@ input{font:inherit}
 body.is-hall{overflow:hidden}
 body.is-hall .hall{max-width:none;margin:0;transform-origin:top left;padding:20px 32px 20px}
 .hall .hhead .btn{align-self:center}
+
+#mini{position:fixed;top:3vh;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:2vw;background:rgba(24,27,51,.96);border:2px solid var(--gold);border-radius:24px;padding:1.5vh 3vw;z-index:35}
+#mini.on{display:flex}
+#mini .cr{display:flex;gap:6px}
+#mini .cr img{height:14vh;width:auto}
+#mini b{font-family:var(--head);font-size:16vh;line-height:1;color:var(--gold2)}

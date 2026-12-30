@@ -153,7 +153,12 @@
     if (prevDet) {
       Object.keys(cur).forEach(function (l) {
         pend[l] = pend[l] || { A: 0, B: 0 };
-        ['A', 'B'].forEach(function (t) { pend[l][t] += cur[l][t] - ((prevDet[l] || {})[t] || 0); });
+        ['A', 'B'].forEach(function (t) {
+          var dq = cur[l][t] - ((prevDet[l] || {})[t] || 0);
+          pend[l][t] += dq;
+          // квідич: кожне влучання звучить одразу, поки йде час команди
+          if (l === 'Квідич' && dq > 0 && q.active && q.end > s.now) quick(dq, t);
+        });
       });
       Object.keys(pend).forEach(function (l) {
         var hold = l === s.contest || (l === 'Зіллєваріння' && s.potion.stage !== 'done') ||
@@ -164,6 +169,16 @@
       });
     }
     prevDet = cur;
+  }
+  var miniT;
+  function quick(n, t) {
+    var el = document.getElementById('mini');
+    if (el) {
+      el.innerHTML = crests(t) + '<b>+' + n + '</b>';
+      el.className = 'on';
+      clearTimeout(miniT); miniT = setTimeout(function () { el.className = ''; }, 1700);
+    }
+    if (soundOn) { chime(); setTimeout(function () { say(n + ' points!'); }, 250); }
   }
   function announce(pts, who, hs) {
     queue.push({ pts: pts, who: who, hs: hs });
@@ -742,7 +757,13 @@
   }, 500);
   setInterval(function () { if (!document.hidden) pull(); }, 2000);
   setInterval(function () { if (S && S.hall && S.phase === 'final') { ui.rv++; render(); } }, 10000);
+  // під час квідичу великий екран оновлюється частіше
+  setInterval(function () {
+    var q = S && S.hall && S.quid;
+    if (q && q.active && q.end > Date.now() + offset && !document.hidden) pull();
+  }, 700);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
+  var miniEl = document.createElement('div'); miniEl.id = 'mini'; document.body.appendChild(miniEl);
   var annEl = document.createElement('div'); annEl.id = 'ann'; annEl.setAttribute('aria-live', 'polite'); document.body.appendChild(annEl);
   render();
   pull();
