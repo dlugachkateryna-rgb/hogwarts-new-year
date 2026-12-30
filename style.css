@@ -185,3 +185,23 @@ input{font:inherit}
 .hall .win .cr img{height:170px;width:150px}
 @media (max-width:900px){.hall .cols,.hall .rvg{grid-template-columns:1fr}.hall .score .tot{font-size:90px}.hall{padding:16px}}
 @media (prefers-reduced-motion:no-preference){.btn,.chk,.opt{transition:transform .08s, background .15s, border-color .15s}}
+
+/* оголошення балів */
+#ann{position:fixed;inset:0;display:none;place-items:center;background:rgba(5,6,14,.82);z-index:40;padding:24px}
+#ann.on{display:grid}
+#ann .ab{text-align:center}
+#ann .cr{display:flex;justify-content:center;gap:16px}
+#ann .cr img{height:min(38vh,340px);width:auto}
+#ann .at{font-family:var(--head);font-weight:700;color:var(--gold2);font-size:min(8vw,110px);line-height:1.05;margin-top:18px}
+.qcr{display:flex;gap:2px}.qcr img{height:34px;width:30px;object-fit:contain}
+@media (prefers-reduced-motion:no-preference){#ann.on .ab{animation:pop .45s ease-out}@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}}
+
+#ann .sum{display:grid;grid-template-columns:1fr 1fr;gap:3vw;width:min(96vw,1500px)}
+#ann .sh{background:linear-gradient(180deg,var(--card2),var(--card));border:2px solid var(--line);border-radius:28px;padding:3vh 2vw 4vh;text-align:center;position:relative;overflow:hidden}
+#ann .sh::before{content:'';position:absolute;left:0;right:0;top:0;height:10px}
+#ann .sh.A::before{background:linear-gradient(90deg,var(--g) 50%,var(--h) 50%)}
+#ann .sh.B::before{background:linear-gradient(90deg,var(--s) 50%,var(--r) 50%)}
+#ann .sh.hot{border-color:var(--gold);box-shadow:0 0 0 4px rgba(220,182,92,.25)}
+#ann .sh .cr img{height:min(26vh,230px)}
+#ann .sn{font-family:var(--head);font-size:min(3.2vw,40px);margin-top:1vh}
+#ann .st{font-family:var(--head);font-weight:700;color:var(--gold2);font-size:min(20vw,260px);line-height:1}

@@ -24,6 +24,8 @@
   } catch (e) { /* без сховища теж працює */ }
 
   var S = null, LOG = null, lastKey = '', offset = 0, online = true;
+  var EN = { g: 'Gryffindor', h: 'Hufflepuff', s: 'Slytherin', r: 'Ravenclaw', A: 'Gryffindor and Hufflepuff', B: 'Slytherin and Ravenclaw' };
+  var prevFeed = null, prevDet = null, queue = [], playing = false, soundOn = false, actx = null, sumShown = false, lastTeam = null;
   var ui = {
     tab: 'mis', openQ: null, pick: {}, recipe: blank(), guess: blank(), guessEdit: false,
     cname: '', mins: '', busy: false
@@ -81,6 +83,10 @@
         if (key !== lastKey) { lastKey = key; S = s; LOG = log && !log.error ? log : null; render(); }
         else setDot();
       };
+      if (s.hall) {
+        diffDetail(s);
+        rpc('hg_feed', { k: K }).then(diffFeed, function () {});
+      }
       if (s.me && s.me.host) return rpc('hg_log', { k: K }).then(done, function () { done(null); });
       done(null);
     }).catch(function () { online = false; setDot(); });
@@ -112,6 +118,89 @@
       '<button class="btn pri grow" data-a="m-yes">' + esc(yes) + '</button></div></div>';
   }
   function closeModal() { $modal.innerHTML = ''; modalYes = null; }
+
+  // ---------- оголошення на великому екрані ----------
+  function words(n) {
+    var w = { 10: 'Ten', 20: 'Twenty', 30: 'Thirty', 40: 'Forty', 50: 'Fifty', 60: 'Sixty', 70: 'Seventy', 80: 'Eighty', 90: 'Ninety', 100: 'One hundred' };
+    return w[n] || String(n);
+  }
+  function diffFeed(f) {
+    if (!f || f.error) return;
+    if (prevFeed) {
+      var pm = {}, pa = {};
+      prevFeed.m.forEach(function (x) { pm[x.id] = x; });
+      prevFeed.a.forEach(function (x) { pa[x.qid + x.team] = 1; });
+      f.m.forEach(function (x) {
+        var o = pm[x.id] || {};
+        if (x.d1 && !o.d1) announce(x.pts, x.house, [x.house]);
+        if (x.d2 && !o.d2) announce(x.pts, x.house, [x.house]);
+      });
+      f.a.forEach(function (x) { if (!pa[x.qid + x.team]) announce(10, x.house, [x.house]); });
+    }
+    prevFeed = f;
+  }
+  function diffDetail(s) {
+    var cur = {};
+    (s.scores.detail || []).forEach(function (d) { cur[d.label] = d; });
+    if (prevDet) {
+      Object.keys(cur).forEach(function (l) {
+        ['A', 'B'].forEach(function (t) {
+          var d = cur[l][t] - ((prevDet[l] || {})[t] || 0);
+          if (d) announce(d, t, T[t].hs);
+        });
+      });
+    }
+    prevDet = cur;
+  }
+  function announce(pts, who, hs) {
+    queue.push({ pts: pts, who: who, hs: hs });
+    if (!playing) nextAnn();
+  }
+  function chime() {
+    if (!actx) return;
+    try {
+      [[880, 0], [1175, 0.16], [1568, 0.32]].forEach(function (n) {
+        var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + n[1];
+        o.type = 'sine'; o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 1);
+      });
+    } catch (e) { /* без звуку теж працює */ }
+  }
+  function say(text) {
+    try {
+      if (!soundOn || !window.speechSynthesis) return;
+      var u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
+      var v = vs.filter(function (x) { return /en[-_]GB/i.test(x.lang); })[0] || vs.filter(function (x) { return /^en/i.test(x.lang); })[0];
+      if (v) u.voice = v;
+      u.lang = v ? v.lang : 'en-GB'; u.rate = 0.95; u.pitch = 1.05; u.volume = 1;
+      speechSynthesis.speak(u);
+    } catch (e) { /* ok */ }
+  }
+  function nextAnn() {
+    var a = queue.shift(), el = document.getElementById('ann');
+    if (!a) {
+      if (!sumShown && el && S && S.scores) {
+        sumShown = true;
+        el.innerHTML = '<div class="sum">' + ['A', 'B'].map(function (t) {
+          return '<div class="sh ' + t + (t === lastTeam ? ' hot' : '') + '">' + crests(t) + '<div class="sn">' + T[t].n + '</div><div class="st">' + S.scores[t].total + '</div></div>';
+        }).join('') + '</div>';
+        el.className = 'on';
+        setTimeout(nextAnn, 4500);
+        return;
+      }
+      playing = false; sumShown = false; if (el) el.className = ''; return;
+    }
+    playing = true; sumShown = false; lastTeam = H[a.who] ? H[a.who].team : a.who;
+    var minus = a.pts < 0, n = Math.abs(a.pts);
+    var text = words(n) + ' points ' + (minus ? 'from ' : 'to ') + EN[a.who] + '!';
+    if (el) {
+      el.innerHTML = '<div class="ab"><div class="cr">' + a.hs.map(function (h) { return crest(h); }).join('') + '</div><div class="at">' + esc(text) + '</div></div>';
+      el.className = 'on';
+    }
+    if (soundOn) { chime(); setTimeout(function () { say(text); }, 550); }
+    setTimeout(nextAnn, queue.length > 2 ? 2600 : 4200);
+  }
 
   // ---------- спільні блоки ----------
   function scoreHTML(hall) {
@@ -164,7 +253,7 @@
     h += balanceHTML();
     if (S.small) {
       var mine = me.team === S.small;
-      h += '<div class="card"><h3>Подвоєні бали</h3><p class="sm mut">У меншій команді один гравець отримує за кожну місію 2 бали замість 1.</p><div class="sp"></div>';
+      h += '<div class="card"><h3>Подвоєні бали</h3><p class="sm mut">У меншій команді один гравець отримує за кожну місію 20 балів замість 10.</p><div class="sp"></div>';
       if (mine) h += '<div class="chips">' + team(S.small).map(function (p) {
         return '<button class="chip' + (S.double_id === p.id ? ' on' : '') + '" data-a="double" data-id="' + p.id + '">' + esc(p.name) + '</button>';
       }).join('') + '</div>';
@@ -193,7 +282,7 @@
       var done = me['d' + n];
       h += '<div class="card"><div class="mis"><button class="chk' + (done ? ' on' : '') + '" data-a="mission" data-n="' + n + '" ' +
         (dis ? 'disabled ' : '') + 'aria-pressed="' + (done ? 'true' : 'false') + '" aria-label="Місія ' + n + ' виконана">' + (done ? '✓' : '') + '</button>' +
-        '<div class="grow"><div class="lbl">Місія ' + n + ' · ' + bal(me.mult) + '</div><p>' + esc(me['m' + n]) + '</p>' +
+        '<div class="grow"><div class="lbl">Місія ' + n + ' · ' + bal(me.mult * 10) + '</div><p>' + esc(me['m' + n]) + '</p>' +
         (n === 2 ? '<p class="sm mut" style="margin-top:4px">Просити «скажи це слово» не можна.</p>' : '') + '</div></div></div>';
     });
     if (me.same_team) h += '<div class="note warn">Твоя ціль у твоїй команді. Бал зараховується, якщо є фото чи відео в телефоні або свідок із команди суперників.</div><div class="sp"></div>';
@@ -204,13 +293,13 @@
   // ---------- додаткові завдання ----------
   function quizHTML() {
     var h = '<div class="card gold"><h2>Додаткові завдання</h2><p class="sm">Телефоном користуватися не можна: жодного пошуку, калькулятора чи підказок. Граємо чесно. Радитися з командою можна.</p>' +
-      '<div class="sp"></div><p class="sm mut">На кожне питання команда має одну спробу. Хто перший відповів, той відповів за всіх. Правильна відповідь дає 1 бал.</p></div>';
+      '<div class="sp"></div><p class="sm mut">На кожне питання команда має одну спробу. Хто перший відповів, той відповів за всіх. Правильна відповідь дає 10 балів.</p></div>';
     if (S.locked) h += '<div class="note warn">Час вийшов, відповіді більше не приймаються.</div><div class="sp"></div>';
     if (!S.me.team) return h + '<div class="note">Спершу обери факультет.</div>';
     (S.quiz || []).forEach(function (q, i) {
       var open = ui.openQ === q.id, a = q.ans;
       h += '<div class="card q"><button class="qh" data-a="q-open" data-id="' + q.id + '" aria-expanded="' + open + '"><span class="qn">' + (i + 1) + '</span>' +
-        '<span class="grow">' + (a ? (a.ok ? '<span class="badge ok">Правильно · +1</span>' : '<span class="badge no">Неправильно</span>') + ' <span class="sm mut">відповів(ла) ' + esc(a.by) + '</span>'
+        '<span class="grow">' + (a ? (a.ok ? '<span class="badge ok">Правильно · +10</span>' : '<span class="badge no">Неправильно</span>') + ' <span class="sm mut">відповів(ла) ' + esc(a.by) + '</span>'
           : '<span class="sm mut">Ще без відповіді</span>') + '</span><span class="mut">' + (open ? '▴' : '▾') + '</span></button>';
       if (open) {
         h += '<div class="qb"><p>' + esc(q.q) + '</p>';
@@ -234,14 +323,15 @@
       return '<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span class="grow">' + esc(d.label) + '</span><b>' + d.A + ' : ' + d.B + '</b></div>';
     }).join('');
   }
+  function quidScore() { return (S.scores.detail || []).filter(function (x) { return x.label === 'Квідич'; })[0] || { A: 0, B: 0 }; }
   function quidHTML(hall) {
-    var q = S.quid || {};
-    if (q.A == null && q.B == null && !q.active) return '';
+    var q = S.quid || {}, d = quidScore();
+    if (!q.active && !d.A && !d.B) return '';
     var run = q.active && q.end > Date.now() + offset;
     var h = '<div class="card"><' + (hall ? 'h2' : 'h3') + '>Квідич</' + (hall ? 'h2' : 'h3') + '>';
     if (q.active) h += '<p class="mut">Кидає команда «' + T[q.active].n + '»</p>' + tm(q.end, hall ? 'big-t' : 'timer') + (run ? '' : '<p class="sm mut">Час вийшов</p>');
-    h += '<div class="sp"></div><div class="row"><span class="grow">Влучання</span><b style="font-size:' + (hall ? 34 : 20) + 'px">' + (q.A || 0) + ' : ' + (q.B || 0) + '</b></div>';
-    if (q.awarded) h += '<p class="sm mut">Бали зараховано: переможцю 2, при нічиїй по 1.</p>';
+    h += '<div class="sp"></div><div class="row"><span class="grow">Бали за влучання</span><b style="font-size:' + (hall ? 34 : 20) + 'px">' + d.A + ' : ' + d.B + '</b></div>' +
+      '<p class="sm mut">Велике кільце 10, середнє 20, найменше 40.</p>';
     return h + '</div>';
   }
   function potionReview(host) {
@@ -261,7 +351,7 @@
           }).join('') + '</div></div>';
       });
       var n = 0; (mine.marks || []).forEach(function (r) { r.forEach(function (c) { if (c) n++; }); });
-      h += '<p class="gold-t">Вгадано: ' + n + ' з 9</p></div>';
+      h += '<p class="gold-t">Вгадано: ' + n + ' з 9 · ' + bal(n * 10) + '</p></div>';
     });
     return h;
   }
@@ -358,24 +448,26 @@
     if (S.contest) {
       var d = (S.scores.detail || []).filter(function (x) { return x.label === S.contest; })[0] || { A: 0, B: 0 };
       h += '<div class="lbl">Зараз</div><h3>' + esc(S.contest) + '</h3><div class="sp"></div><div class="pult">' + ['A', 'B'].map(function (t) {
-        return '<button class="btn big" data-a="point" data-t="' + t + '" aria-label="Плюс один бал: ' + T[t].n + '">' + crests(t) + '<span>+1 · ' + d[t] + '</span></button>';
+        return '<button class="btn big" data-a="point" data-t="' + t + '" aria-label="Плюс десять балів: ' + T[t].n + '">' + crests(t) + '<span>+10 · ' + d[t] + '</span></button>';
       }).join('') + '</div><div class="sp"></div><div class="btns"><button class="btn sm ghost grow" data-a="undo">Скасувати останній бал</button>' +
         '<button class="btn sm grow" data-a="contest" data-n="">Завершити конкурс</button></div>';
     } else {
-      h += '<p class="sm mut">Обери конкурс, і з’являться кнопки «+1» для кожної команди.</p><div class="sp"></div><div class="btns">' + PRESETS.map(function (n) {
+      h += '<p class="sm mut">Обери конкурс, і з’являться кнопки «+10» для кожної команди.</p><div class="sp"></div><div class="btns">' + PRESETS.map(function (n) {
         return '<button class="btn sm" data-a="contest" data-n="' + esc(n) + '">' + esc(n) + '</button>';
       }).join('') + '</div><div class="sp"></div><div class="row"><input class="field" id="cname" data-d="cname" placeholder="Інша назва" aria-label="Назва конкурсу" maxlength="40" value="' + esc(ui.cname) +
         '"><button class="btn sm pri" data-a="contest-custom">Почати</button></div>';
     }
     h += '</div>';
 
-    h += '<div class="sec">Квідич</div><div class="card"><p class="sm mut">2 хвилини на команду. Тисни «Влучив» за кожне попадання. Переможець отримує 2 бали, при нічиїй обидві по 1.</p><div class="sp"></div>';
+    var qd = quidScore();
+    h += '<div class="sec">Квідич</div><div class="card"><p class="sm mut">2 хвилини на команду. Тисни кнопку кільця за кожне влучання: велике 10, середнє 20, найменше 40. Бали одразу йдуть команді.</p><div class="sp"></div>';
     if (q.active) h += '<p>Кидає: <b class="gold-t">' + T[q.active].n + '</b></p>' + tm(q.end) + '<div class="sp"></div>';
     h += '<div class="pult">' + ['A', 'B'].map(function (t) {
-      return '<div><button class="btn big w" data-a="quid-hit" data-t="' + t + '" data-d="1" aria-label="Влучив: ' + T[t].n + '">' + crests(t) + '<span>Влучив · ' + (q[t] || 0) + '</span></button>' +
-        '<div class="sp"></div><div class="btns"><button class="btn sm grow" data-a="quid-start" data-t="' + t + '">Старт 2:00</button><button class="btn sm ghost" data-a="quid-hit" data-t="' + t + '" data-d="-1" aria-label="Мінус одне влучання">−1</button></div></div>';
-    }).join('') + '</div><div class="sp"></div><div class="btns"><button class="btn sm pri grow" data-a="quid-award"' + (q.awarded ? ' disabled' : '') + '>' + (q.awarded ? 'Зараховано' : 'Зарахувати результат') +
-      '</button><button class="btn sm bad" data-a="quid-reset">Скинути</button></div></div>';
+      return '<div><div class="row" style="margin-bottom:6px">' + crests(t).replace('class="cr"', 'class="cr qcr"') + '<b class="grow gold-t" style="font-family:var(--head);font-size:24px;text-align:right">' + qd[t] + '</b></div>' +
+        [[1, 'Велике', 10], [2, 'Середнє', 20], [4, 'Найменше', 40]].map(function (r) {
+          return '<button class="btn w" style="margin-bottom:6px" data-a="quid-ring" data-t="' + t + '" data-p="' + r[0] + '">' + r[1] + ' +' + r[2] + '</button>';
+        }).join('') + '<button class="btn sm w" data-a="quid-start" data-t="' + t + '">Старт 2:00</button></div>';
+    }).join('') + '</div><div class="sp"></div><div class="btns"><button class="btn sm ghost grow" data-a="undo">Скасувати останнє влучання</button><button class="btn sm bad" data-a="quid-reset">Скинути</button></div></div>';
 
     h += '<div class="sec">Зіллєваріння</div><div class="card"><p class="sm">Етап: <b class="gold-t">' + ({ off: 'не почато', brew: 'команди варять і куштують', review: 'перевірка', done: 'завершено' })[st] + '</b></p>';
     if (st === 'brew') h += '<p class="sm mut">Рецепт: ' + T.A.n + ' ' + (S.potion.A.recipe_done ? '✓' : '…') + ', ' + T.B.n + ' ' + (S.potion.B.recipe_done ? '✓' : '…') +
@@ -389,7 +481,7 @@
     h += '</div></div>';
 
     h += '<div class="sec">Бонуси та штрафи</div><div class="card"><div class="pult">' + ['A', 'B'].map(function (t) {
-      return '<div><div class="sm mut" style="margin-bottom:6px">' + T[t].n + '</div><div class="btns"><button class="btn sm grow" data-a="bonus" data-t="' + t + '" data-p="1">+1</button><button class="btn sm grow" data-a="bonus" data-t="' + t + '" data-p="-1">−1</button></div></div>';
+      return '<div><div class="sm mut" style="margin-bottom:6px">' + T[t].n + '</div><div class="btns"><button class="btn sm grow" data-a="bonus" data-t="' + t + '" data-p="1">+10</button><button class="btn sm grow" data-a="bonus" data-t="' + t + '" data-p="-1">−10</button></div></div>';
     }).join('') + '</div></div>';
 
     h += '<div class="sec">Фінал</div><div class="card">' + (S.phase === 'final'
@@ -413,7 +505,7 @@
       [1, 2].forEach(function (n) {
         var d = r['d' + n], v = r['v' + n];
         h += '<div class="it"><p>' + esc(r['m' + n]) + '</p><div class="row"><span class="grow">' +
-          (v ? '<span class="badge no">Бал скасовано</span>' : d ? '<span class="badge ok">Виконано · ' + bal(r.mult) + '</span>' : '<span class="badge">Не виконано</span>') + '</span>' +
+          (v ? '<span class="badge no">Бал скасовано</span>' : d ? '<span class="badge ok">Виконано · ' + bal(r.mult * 10) + '</span>' : '<span class="badge">Не виконано</span>') + '</span>' +
           (host && d ? '<button class="btn sm ' + (v ? '' : 'bad') + '" data-a="void" data-id="' + r.id + '" data-n="' + n + '" data-v="' + (v ? 0 : 1) + '">' + (v ? 'Повернути бал' : 'Скасувати бал') + '</button>' : '') + '</div></div>';
       });
       if (r.same_team) h += '<p class="sm mut">Ціль зі своєї команди: потрібен доказ або свідок-суперник.</p>';
@@ -427,7 +519,8 @@
 
   // ---------- велика зала ----------
   function hallHTML() {
-    var h = '<div class="hall"><div class="hhead"><img src="img/crest.jpg" alt=""><h1>Новорічний кубок</h1>';
+    var h = '<div class="hall"><div class="hhead"><img src="img/crest.jpg" alt=""><h1>Новорічний кубок</h1>' +
+      '<button class="btn sm' + (soundOn ? '' : ' pri') + '" data-a="sound">' + (soundOn ? 'Звук увімкнено' : 'Увімкнути звук') + '</button>';
     if (S.phase !== 'final') {
       if (S.locked) h += '<div class="tl"><div class="mut">Місії завершено</div><span class="timer">0:00</span></div>';
       else if (S.timer_end) h += '<div class="tl"><div class="mut">До кінця місій</div>' + tm(S.timer_end) + '</div>';
@@ -510,6 +603,11 @@
     var a = el.getAttribute('data-a'), g = function (k) { return el.getAttribute('data-' + k); };
     switch (a) {
       case 'm-no': closeModal(); break;
+      case 'sound':
+        soundOn = true;
+        try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e2) { /* ok */ }
+        chime(); setTimeout(function () { say('Sound is on. Let the games begin!'); }, 550);
+        render(); break;
       case 'm-yes': var f = modalYes; closeModal(); if (f) f(); break;
       case 'go': ui.tab = g('tab'); render(); window.scrollTo(0, 0); break;
       case 'house': act('house', { house: g('h') }); break;
@@ -562,9 +660,8 @@
       case 'undo': act('undo'); break;
       case 'bonus': act('point', { team: g('t'), pts: +g('p'), label: 'Бонуси та штрафи' }); break;
       case 'quid-start': act('quid_start', { team: g('t') }); break;
-      case 'quid-hit': act('quid_hit', { team: g('t'), d: +g('d') }); break;
-      case 'quid-award': act('quid_award'); break;
-      case 'quid-reset': ask('Скинути квідич?', 'Влучання й зараховані бали за квідич буде стерто.', 'Скинути', function () { act('quid_reset'); }); break;
+      case 'quid-ring': act('point', { team: g('t'), pts: +g('p'), label: 'Квідич' }); break;
+      case 'quid-reset': ask('Скинути квідич?', 'Усі бали за квідич буде стерто.', 'Скинути', function () { act('quid_reset'); }); break;
       case 'final': ask('Перейти до фіналу?', 'Усі побачать чужі місії та підсумок.', 'До фіналу', function () { act('final').then(function () { ui.tab = 'mis'; render(); }); }); break;
       case 'unfinal': act('play'); break;
       case 'void': act('void', { id: +g('id'), n: +g('n'), v: g('v') === '1' }); break;
@@ -585,6 +682,7 @@
   }, 500);
   setInterval(function () { if (!document.hidden) pull(); }, 2000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
+  var annEl = document.createElement('div'); annEl.id = 'ann'; annEl.setAttribute('aria-live', 'polite'); document.body.appendChild(annEl);
   render();
   pull();
 })();
