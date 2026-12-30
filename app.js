@@ -23,7 +23,7 @@
     if (K) localStorage.setItem('hg_k', K); else K = localStorage.getItem('hg_k');
   } catch (e) { /* без сховища теж працює */ }
 
-  var S = null, lastKey = '', offset = 0, online = true;
+  var S = null, LOG = null, lastKey = '', offset = 0, online = true;
   var ui = {
     tab: 'mis', openQ: null, pick: {}, recipe: blank(), guess: blank(), guessEdit: false,
     cname: '', mins: '', busy: false
@@ -76,9 +76,13 @@
       online = true;
       if (!s || s.error) { S = { error: true }; render(); return; }
       offset = s.now - Date.now();
-      var key = JSON.stringify(Object.assign({}, s, { now: 0 }));
-      if (key !== lastKey) { lastKey = key; S = s; render(); }
-      else setDot();
+      var done = function (log) {
+        var key = JSON.stringify(Object.assign({}, s, { now: 0 })) + JSON.stringify(log || 0);
+        if (key !== lastKey) { lastKey = key; S = s; LOG = log && !log.error ? log : null; render(); }
+        else setDot();
+      };
+      if (s.me && s.me.host) return rpc('hg_log', { k: K }).then(done, function () { done(null); });
+      done(null);
     }).catch(function () { online = false; setDot(); });
   }
   function act(a, p) {
@@ -324,8 +328,24 @@
   }
 
   // ---------- ведуча ----------
+  function logHTML() {
+    if (!LOG || S.phase === 'lobby') return '';
+    var h = '<div class="sec">Хто що вже зробив</div><div class="card"><p class="sm mut">Це бачиш лише ти. Тексти чужих місій сховані до фіналу.</p><div class="sp"></div><div class="rost">' + ['A', 'B'].map(function (t) {
+      return '<div><h3>' + T[t].n + '</h3><ul>' + LOG.missions.filter(function (m) { return m.team === t; }).map(function (m) {
+        return '<li><span class="grow">' + esc(m.name) + '</span><span class="badge' + (m.d1 ? ' ok' : '') + '">1' + (m.d1 ? ' ✓' : '') + '</span><span class="badge' + (m.d2 ? ' ok' : '') + '">2' + (m.d2 ? ' ✓' : '') + '</span></li>';
+      }).join('') + '</ul></div>';
+    }).join('') + '</div></div><div class="card"><h3>Додаткові завдання</h3><div class="sp"></div>';
+    var n = (S.quiz || []).length, i;
+    for (i = 1; i <= n; i++) {
+      h += '<div class="row" style="padding:6px 0;border-top:1px solid var(--line);align-items:flex-start"><span class="qn" style="flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--gold);display:grid;place-items:center;font-size:13px">' + i + '</span>' + ['A', 'B'].map(function (t) {
+        var a = LOG.answers.filter(function (x) { return x.qid === i && x.team === t; })[0];
+        return '<span class="grow sm">' + (a ? '<span class="badge ' + (a.ok ? 'ok' : 'no') + '">' + (a.ok ? '✓' : '✗') + '</span> ' + esc(a.by) : '<span class="mut">—</span>') + '</span>';
+      }).join('') + '</div>';
+    }
+    return h + '<p class="sm mut" style="margin-top:6px">Ліворуч ' + T.A.n + ', праворуч ' + T.B.n + '.</p></div>';
+  }
   function hostHTML() {
-    var h = '', q = S.quid || {}, st = S.potion.stage;
+    var h = logHTML(), q = S.quid || {}, st = S.potion.stage;
     h += '<div class="sec">Таймер місій і завдань</div><div class="card">' +
       (S.timer_end ? '<div class="row"><div class="grow">' + (S.locked ? '<span class="timer">0:00</span>' : tm(S.timer_end)) + '</div><button class="btn sm bad" data-a="timer" data-m="0">Скинути</button></div>'
         : '<p class="sm mut">Обери тривалість. Відлік стартує одразу і видно всім. Коли він закінчиться, місії та додаткові завдання заблокуються.</p><div class="sp"></div>' +
