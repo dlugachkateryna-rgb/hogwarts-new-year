@@ -520,7 +520,7 @@
     var h = '', q = S.quid || {}, st = S.potion.stage, it = slideNo(), sec = secretOn();
     if (S.phase === 'play') {
       h += '<div class="sec">Вступ на великому екрані</div><div class="card"><p class="sm mut">Що зараз показує великий екран поверх рахунку.</p><div class="sp"></div><div class="btns">' +
-        [[8, 'Вступ'], [1, 'Правила місій'], [2, 'Вибір гравця ×2'], [3, 'Конкурси та завдання'], [4, 'Зіпсована паличка'], [5, 'Лабіринт'], [6, 'Квідич'], [7, 'Зіллєваріння'], [0, 'Сховати']].map(function (x) {
+        [[8, 'Вступ'], [1, 'Правила місій'], [2, 'Вибір гравця ×2'], [3, 'Конкурси та завдання'], [4, 'Зіпсована паличка'], [5, 'Лабіринт'], [6, 'Квідич'], [7, 'Зіллєваріння'], [9, 'Перерва: рахунок'], [0, 'Сховати']].map(function (x) {
           return '<button class="btn sm' + (it === x[0] ? ' pri' : '') + '" data-a="intro" data-n="' + (x[0] + (sec ? 100 : 0)) + '" aria-pressed="' + (it === x[0]) + '">' + x[1] + '</button>';
         }).join('') + '</div>' + (function () {
           var order = [8, 1, 3, 0], ix = order.indexOf(it), nx = ix >= 0 && ix < order.length - 1 ? order[ix + 1] : null;
@@ -641,6 +641,14 @@
     }
     h += '</div>';
     if (S.phase === 'final') h += winnerHTML();
+    if (S.phase === 'play' && slideNo() === 9) {
+      // перерва: лише рахунок команд і за що бали
+      var bd = hid() ? [] : (S.scores.detail || []);
+      return h + '<h2 style="text-align:center;font-size:34px;margin-bottom:14px">Перерва · рахунок команд</h2>' + scoreHTML(true) +
+        '<div class="card"><h2>За що бали в конкурсах</h2>' + (bd.length ? '<table><tr><td></td><td class="n" style="font-size:18px;color:var(--mute)">' + T.A.n + '</td><td class="n" style="font-size:18px;color:var(--mute)">' + T.B.n + '</td></tr>' + bd.map(function (x) {
+          return '<tr><td>' + esc(x.label) + '</td><td class="n">' + x.A + '</td><td class="n">' + x.B + '</td></tr>';
+        }).join('') + '</table>' : '<p class="mut">' + (hid() ? 'Рахунок приховано до фіналу' : 'Балів за конкурси ще немає') + '</p>') + '</div></div>';
+    }
     if (S.phase !== 'lobby') h += scoreHTML(true);
     if (S.phase === 'lobby') {
       var none = S.players.filter(function (p) { return !p.house; });
