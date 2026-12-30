@@ -29,7 +29,7 @@
   var prevFeed = null, prevDet = null, queue = [], playing = false, soundOn = false, actx = null, sumShown = false, pend = {};
   var ui = {
     tab: 'mis', openQ: null, pick: {}, recipe: blank(), guess: blank(), guessEdit: false,
-    cname: '', mins: '', busy: false, rv: 0, finalAt: 0, seenPhase: null, quidOn: false
+    cname: '', mins: '', busy: false, rv: 0, finalAt: 0, seenPhase: null, quidOn: false, qdur: 120
   };
   function blank() { return [['', '', ''], ['', '', ''], ['', '', '']]; }
 
@@ -558,13 +558,16 @@
     h += '</div>';
 
     var qd = quidScore();
-    h += '<div class="sec">Квідич</div><div class="card"><p class="sm mut">2 хвилини на команду. Тисни кнопку кільця за кожне влучання: велике 10, середнє 20, найменше 40. Бали одразу йдуть команді.</p><div class="sp"></div>';
+    h += '<div class="sec">Квідич</div><div class="card"><p class="sm mut">Час на команду обираєш нижче (типово 2 хвилини). Тисни кнопку кільця за кожне влучання: велике 10, середнє 20, найменше 40. Бали одразу йдуть команді.</p><div class="sp"></div>';
+    h += '<div class="lbl">Час на команду</div><div class="chips" style="margin-bottom:10px">' + [[120, '2:00'], [90, '1:30'], [60, '1:00']].map(function (x) {
+      return '<button class="chip' + (ui.qdur === x[0] ? ' on' : '') + '" data-a="qdur" data-s="' + x[0] + '" aria-pressed="' + (ui.qdur === x[0]) + '">' + x[1] + '</button>';
+    }).join('') + '</div>';
     if (q.active) h += '<p>Кидає: <b class="gold-t">' + T[q.active].n + '</b></p>' + tm(q.end) + '<div class="sp"></div>';
     h += '<div class="pult">' + ['A', 'B'].map(function (t) {
       return '<div><div class="row" style="margin-bottom:6px">' + crests(t).replace('class="cr"', 'class="cr qcr"') + '<b class="grow gold-t" style="font-family:var(--head);font-size:24px;text-align:right">' + qd[t] + '</b></div>' +
         [[1, 'Велике', 10], [2, 'Середнє', 20], [4, 'Найменше', 40]].map(function (r) {
           return '<button class="btn w" style="margin-bottom:6px" data-a="quid-ring" data-t="' + t + '" data-p="' + r[0] + '">' + r[1] + ' +' + r[2] + '</button>';
-        }).join('') + '<button class="btn sm w" data-a="quid-start" data-t="' + t + '">Старт 2:00</button></div>';
+        }).join('') + '<button class="btn sm w" data-a="quid-start" data-t="' + t + '">Старт ' + fmt(ui.qdur * 1000) + '</button></div>';
     }).join('') + '</div><div class="sp"></div><div class="btns"><button class="btn sm ghost grow" data-a="undo">Скасувати останнє влучання</button><button class="btn sm bad" data-a="quid-reset">Скинути</button></div></div>';
 
     h += '<div class="sec">Зіллєваріння</div><div class="card"><p class="sm">Етап: <b class="gold-t">' + ({ off: 'не почато', brew: 'команди варять і куштують', review: 'перевірка', done: 'завершено' })[st] + '</b></p>';
@@ -935,7 +938,8 @@
       case 'point': act('point', { team: g('t'), pts: +g('p') || 1 }).then(hideSlide); break;
       case 'undo': act('undo'); break;
       case 'bonus': act('point', { team: g('t'), pts: +g('p'), label: 'Бонуси та штрафи' }); break;
-      case 'quid-start': act('quid_start', { team: g('t') }).then(hideSlide); break;
+      case 'qdur': ui.qdur = +g('s'); render(); break;
+      case 'quid-start': call('hg_quid_start', { team: g('t'), secs: ui.qdur }).then(hideSlide); break;
       case 'quid-ring': act('point', { team: g('t'), pts: +g('p'), label: 'Квідич' }); break;
       case 'quid-reset': ask('Скинути квідич?', 'Усі бали за квідич буде стерто.', 'Скинути', function () { var keep = secretOn(); act('quid_reset').then(function () { if (keep) call('hg_intro', { n: 100 }); }); }); break;
       case 'final': ask('Перейти до фіналу?', 'Усі побачать чужі місії та підсумок.', 'До фіналу', function () { act('final').then(function () { ui.tab = 'mis'; render(); }); }); break;
