@@ -571,9 +571,17 @@
     }
     h += '</div>';
     if (S.phase === 'final') h += winnerHTML();
-    h += scoreHTML(true);
+    if (S.phase !== 'lobby') h += scoreHTML(true);
     if (S.phase === 'lobby') {
-      h += '<div class="cols"><div>' + balanceHTML() + '</div><div>' + rosterHTML() + '</div></div>';
+      var none = S.players.filter(function (p) { return !p.house; });
+      h += '<div class="score lob">' + ['A', 'B'].map(function (t) {
+        var l = team(t), n = l.length;
+        return '<div class="t ' + t + '">' + crests(t) + '<div class="tn">' + T[t].n + '</div><div class="tot">' + n + '</div>' +
+          '<div class="pl">' + (n === 1 ? 'гравець' : n >= 2 && n <= 4 ? 'гравці' : 'гравців') + '</div><ul class="names">' + (l.map(function (p) {
+            return '<li><span class="hd ' + p.house + '"></span>' + esc(p.name) + (S.double_id === p.id ? ' <span class="badge ok">×2 за місії</span>' : '') + '</li>';
+          }).join('') || '<li class="mut">поки нікого</li>') + '</ul></div>';
+      }).join('') + '</div>' + balanceHTML().replace('<div class="lbl" style="text-align:center">Баланс команд</div><div class="bal">' + team('A').length + ' : ' + team('B').length + '</div><div class="sp"></div>', '') +
+        (none.length ? '<p class="mut" style="font-size:22px;text-align:center">Ще не обрали: ' + none.map(function (p) { return esc(p.name); }).join(', ') + '</p>' : '');
     } else if (S.phase === 'final') {
       var all = S.reveal || [], pages = Math.max(1, Math.ceil(all.length / 3)), pg = ui.rv % pages;
       h += '<h2>Розкриття місій · ' + (pg + 1) + ' з ' + pages + '</h2><div class="rvg">' + revealHTML(false, all.slice(pg * 3, pg * 3 + 3)) + '</div>';
