@@ -29,7 +29,7 @@
   var prevFeed = null, prevDet = null, queue = [], playing = false, soundOn = false, actx = null, sumShown = false, pend = {};
   var ui = {
     tab: 'mis', openQ: null, pick: {}, recipe: blank(), guess: blank(), guessEdit: false,
-    cname: '', mins: '', busy: false, rv: 0
+    cname: '', mins: '', busy: false, rv: 0, finalAt: 0, seenPhase: null
   };
   function blank() { return [['', '', ''], ['', '', ''], ['', '', '']]; }
 
@@ -81,7 +81,11 @@
       offset = s.now - Date.now();
       var done = function (log) {
         var key = JSON.stringify(Object.assign({}, s, { now: 0 })) + JSON.stringify(log || 0);
-        if (key !== lastKey) { lastKey = key; S = s; LOG = log && !log.error ? log : null; render(); }
+        if (key !== lastKey) {
+          if (s.phase === 'final' && ui.seenPhase && ui.seenPhase !== 'final') { ui.finalAt = Date.now(); setTimeout(render, 12200); }
+          ui.seenPhase = s.phase;
+          lastKey = key; S = s; LOG = log && !log.error ? log : null; render();
+        }
         else setDot();
       };
       if (s.hall) {
@@ -205,7 +209,7 @@
     } catch (e) { /* без звуку теж працює */ }
   }
   // записані фрази: особисті бали (g10…r20) і влучання у квідичі (p10, p20, p40)
-  var CLIPS = {}, CLIP_KEYS = ['g10', 'g20', 'h10', 'h20', 's10', 's20', 'r10', 'r20', 'p10', 'p20', 'p40', 'm10', 'intro', 'rule3', 'rule4', 'rule5', 'rule6', 'rule7', 'scores', 'winA', 'winB', 'tie'];
+  var CLIPS = {}, CLIP_KEYS = ['g10', 'g20', 'h10', 'h20', 's10', 's20', 'r10', 'r20', 'p10', 'p20', 'p40', 'm10', 'intro', 'rule3', 'rule4', 'rule5', 'rule6', 'rule7', 'scores', 'win', 'drum', 'nameA', 'nameB'];
   function loadClips() {
     CLIP_KEYS.forEach(function (k) {
       if (CLIPS[k]) return;
@@ -260,7 +264,8 @@
 
   // «Остання гра»: рахунок прихований від усіх, крім ведучої, до фіналу
   function secretOn() { return !!S && S.phase !== 'final' && Math.floor((((S.quid || {}).intro) || 0) / 100) === 1; }
-  function hid() { return secretOn() && !(S.me && S.me.host); }
+  function suspense() { return !!S && S.phase === 'final' && !S.hall && !(S.me && S.me.host) && Date.now() - ui.finalAt < 12000; }
+  function hid() { return (secretOn() || suspense()) && !(S.me && S.me.host); }
   function slideNo() { return (((S.quid || {}).intro) || 0) % 100; }
 
   // ---------- спільні блоки ----------
@@ -604,6 +609,7 @@
     }).join('');
   }
   function finalHTML() {
+    if (suspense()) return '<div class="card gold win"><h1>І переможець…</h1><p class="mut">Дивіться на великий екран</p></div>';
     return winnerHTML() + '<div class="sec">Розкриття місій</div>' + revealHTML(S.me.host) +
       '<div class="sec">Конкурси</div><div class="card">' + (detailRows() || '<p class="mut">Без балів</p>') + '</div>';
   }
@@ -693,6 +699,29 @@
       'Потім суперники куштують зілля й називають, що в ньому. Їхні здогадки теж записує капітан.',
       'За кожен вгаданий інгредієнт 10 балів. Найбільше можна заробити 90.'] }
   };
+  function playThen(k, gap, cb) {
+    var a = CLIPS[k], done = false, go = function () { if (done) return; done = true; cb(); };
+    if (!soundOn || !a) { setTimeout(go, gap); return; }
+    try {
+      a.onended = go; a.onerror = go;
+      a.pause(); a.currentTime = 0;
+      var pr = a.play(); if (pr && pr.catch) pr.catch(go);
+    } catch (e) { go(); }
+    setTimeout(go, 20000);
+  }
+  function finalSeq() {
+    var el = document.getElementById('ann'); if (!el) return;
+    queue = []; playing = true;
+    el.innerHTML = '<div class="ab"><div class="at">And the winner is…</div></div>';
+    el.className = 'on solid';
+    playThen('win', 2500, function () {
+      playThen('drum', 3500, function () {
+        var a = S.scores.A.total, b = S.scores.B.total;
+        el.className = ''; playing = false; sumShown = false;
+        if (a !== b) clip(a > b ? 'nameA' : 'nameB');
+      });
+    });
+  }
   var lastIntro = 0, lastPhase = null;
   function introRender() {
     var el = document.getElementById('intro'), it = S && S.hall && S.phase === 'play' ? slideNo() : 0, h = '';
@@ -712,12 +741,9 @@
       if (SL[it]) clip(SL[it].clip);
     }
     lastIntro = it;
-    // фінал: оголошення переможця
+    // фінал: «And the winner is…», барабанний дріб, назва команди
     if (S && S.hall) {
-      if (S.phase === 'final' && lastPhase && lastPhase !== 'final') {
-        var a = S.scores.A.total, b = S.scores.B.total;
-        clip(a === b ? 'tie' : a > b ? 'winA' : 'winB');
-      }
+      if (S.phase === 'final' && lastPhase && lastPhase !== 'final') finalSeq();
       lastPhase = S.phase;
     }
   }
