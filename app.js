@@ -180,13 +180,21 @@
       });
     } catch (e) { /* без звуку теж працює */ }
   }
+  function pickVoice() {
+    var vs = [];
+    try { vs = speechSynthesis.getVoices() || []; } catch (e) { /* ok */ }
+    var by = function (re) { return vs.filter(function (x) { return re.test(x.name); })[0]; };
+    return by(/Google UK English Male/i) || by(/^Daniel/i) || by(/Google UK English/i) ||
+      vs.filter(function (x) { return /en[-_]GB/i.test(x.lang); })[0] || vs.filter(function (x) { return /^en/i.test(x.lang); })[0] || null;
+  }
+  try { if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); }; } } catch (e) { /* ok */ }
   function say(text) {
     try {
       if (!soundOn || !window.speechSynthesis) return;
-      var u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
-      var v = vs.filter(function (x) { return /en[-_]GB/i.test(x.lang); })[0] || vs.filter(function (x) { return /^en/i.test(x.lang); })[0];
+      speechSynthesis.cancel(); speechSynthesis.resume();
+      var u = new SpeechSynthesisUtterance(text), v = pickVoice();
       if (v) u.voice = v;
-      u.lang = v ? v.lang : 'en-GB'; u.rate = 0.95; u.pitch = 1.05; u.volume = 1;
+      u.lang = v ? v.lang : 'en-GB'; u.rate = 1; u.pitch = 1; u.volume = 1;
       speechSynthesis.speak(u);
     } catch (e) { /* ok */ }
   }
@@ -206,7 +214,7 @@
     }
     playing = true; sumShown = false; lastTeam = H[a.who] ? H[a.who].team : a.who;
     var minus = a.pts < 0, n = Math.abs(a.pts);
-    var text = words(n) + ' points ' + (minus ? 'from ' : 'to ') + EN[a.who] + '!';
+    var text = n + ' points ' + (minus ? 'from ' : 'to ') + EN[a.who] + '!';
     if (el) {
       el.innerHTML = '<div class="ab"><div class="cr">' + a.hs.map(function (h) { return crest(h); }).join('') + '</div><div class="at">' + esc(text) + '</div></div>';
       el.className = 'on';
