@@ -28,7 +28,7 @@
   var prevFeed = null, prevDet = null, queue = [], playing = false, soundOn = false, actx = null, sumShown = false, lastTeam = null;
   var ui = {
     tab: 'mis', openQ: null, pick: {}, recipe: blank(), guess: blank(), guessEdit: false,
-    cname: '', mins: '', busy: false
+    cname: '', mins: '', busy: false, rv: 0
   };
   function blank() { return [['', '', ''], ['', '', ''], ['', '', '']]; }
 
@@ -498,8 +498,8 @@
     var w = a > b ? 'A' : 'B';
     return '<div class="card gold win">' + crests(w) + '<h1>Кубок здобули ' + T[w].n + '</h1><p class="mut">' + Math.max(a, b) + ' : ' + Math.min(a, b) + '</p></div>';
   }
-  function revealHTML(host) {
-    return (S.reveal || []).map(function (r) {
+  function revealHTML(host, list) {
+    return (list || S.reveal || []).map(function (r) {
       var h = '<div class="card rv"><div class="hdr">' + crest(r.house).replace('<img ', '<img style="height:30px;width:26px;object-fit:contain" ') + '<span>' + esc(r.name) + ' → ' + esc(r.target) + '</span>' +
         (r.mult === 2 ? '<span class="badge ok">×2</span>' : '') + '</div>';
       [1, 2].forEach(function (n) {
@@ -520,7 +520,8 @@
   // ---------- велика зала ----------
   function hallHTML() {
     var h = '<div class="hall"><div class="hhead"><img src="img/crest.jpg" alt=""><h1>Новорічний кубок</h1>' +
-      '<button class="btn sm' + (soundOn ? '' : ' pri') + '" data-a="sound">' + (soundOn ? 'Звук увімкнено' : 'Увімкнути звук') + '</button>';
+      (soundOn ? '' : '<button class="btn sm pri" data-a="sound">Увімкнути звук</button>') +
+      (document.fullscreenElement || !document.documentElement.requestFullscreen ? '' : '<button class="btn sm" data-a="fs">На весь екран</button>');
     if (S.phase !== 'final') {
       if (S.locked) h += '<div class="tl"><div class="mut">Місії завершено</div><span class="timer">0:00</span></div>';
       else if (S.timer_end) h += '<div class="tl"><div class="mut">До кінця місій</div>' + tm(S.timer_end) + '</div>';
@@ -531,7 +532,8 @@
     if (S.phase === 'lobby') {
       h += '<div class="cols"><div>' + balanceHTML() + '</div><div>' + rosterHTML() + '</div></div>';
     } else if (S.phase === 'final') {
-      h += '<h2>Розкриття місій</h2><div class="rvg">' + revealHTML(false) + '</div>';
+      var all = S.reveal || [], pages = Math.max(1, Math.ceil(all.length / 3)), pg = ui.rv % pages;
+      h += '<h2>Розкриття місій · ' + (pg + 1) + ' з ' + pages + '</h2><div class="rvg">' + revealHTML(false, all.slice(pg * 3, pg * 3 + 3)) + '</div>';
     } else {
       var left = '', right = '';
       if (S.contest) {
@@ -545,11 +547,27 @@
       right += '<div class="card"><h2>Конкурси</h2>' + (det.length ? '<table>' + det.map(function (x) {
         return '<tr><td>' + esc(x.label) + '</td><td class="n">' + x.A + '</td><td class="n">' + x.B + '</td></tr>';
       }).join('') + '</table>' : '<p class="mut">Балів за конкурси ще немає</p>') + '</div>';
-      h += '<div class="cols"><div>' + (left || rosterHTML()) + '</div><div>' + right + '</div></div>';
-      if (S.potion.stage === 'review' || S.potion.stage === 'done') h += '<h2 style="margin-top:20px">Зіллєваріння</h2><div class="cols">' + potionReview(false) + '</div>';
+      if (S.potion.stage === 'review') h += '<h2>Зіллєваріння · перевірка</h2><div class="cols">' + potionReview(false) + '</div>';
+      else h += '<div class="cols"><div>' + (left || rosterHTML()) + '</div><div>' + right + '</div></div>';
     }
     return h + '</div>';
   }
+
+  // велика зала завжди вміщається в один екран, без прокрутки
+  function fit() {
+    var el = document.querySelector('.hall'), k = 1, i, hgt;
+    if (!el) return;
+    el.style.transform = 'none';
+    for (i = 0; i < 5; i++) {
+      el.style.width = (window.innerWidth / k) + 'px';
+      hgt = el.offsetHeight;
+      if (hgt * k <= window.innerHeight + 1) break;
+      k = Math.max(0.2, k * (window.innerHeight / (hgt * k)) * 0.995);
+    }
+    el.style.transform = k < 1 ? 'scale(' + k + ')' : 'none';
+  }
+  window.addEventListener('resize', fit);
+  document.addEventListener('fullscreenchange', function () { render(); });
 
   // ---------- рендер ----------
   function render() {
@@ -580,6 +598,8 @@
         }).join('') + '</nav>' : '');
     }
     $app.innerHTML = h;
+    document.body.className = S && S.hall ? 'is-hall' : '';
+    fit();
     if (fid) {
       var el = document.getElementById(fid);
       if (el) { el.focus(); if (ss != null) { try { el.setSelectionRange(ss, se); } catch (e) { /* ok */ } } }
@@ -603,6 +623,7 @@
     var a = el.getAttribute('data-a'), g = function (k) { return el.getAttribute('data-' + k); };
     switch (a) {
       case 'm-no': closeModal(); break;
+      case 'fs': try { document.documentElement.requestFullscreen(); } catch (e3) { /* ok */ } break;
       case 'sound':
         soundOn = true;
         try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e2) { /* ok */ }
@@ -681,6 +702,7 @@
     if (S && S.timer_end && !S.locked && now >= S.timer_end && !document.hidden) pull();
   }, 500);
   setInterval(function () { if (!document.hidden) pull(); }, 2000);
+  setInterval(function () { if (S && S.hall && S.phase === 'final') { ui.rv++; render(); } }, 10000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
   var annEl = document.createElement('div'); annEl.id = 'ann'; annEl.setAttribute('aria-live', 'polite'); document.body.appendChild(annEl);
   render();

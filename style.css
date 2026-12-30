@@ -205,3 +205,7 @@ input{font:inherit}
 #ann .sh .cr img{height:min(26vh,230px)}
 #ann .sn{font-family:var(--head);font-size:min(3.2vw,40px);margin-top:1vh}
 #ann .st{font-family:var(--head);font-weight:700;color:var(--gold2);font-size:min(20vw,260px);line-height:1}
+
+body.is-hall{overflow:hidden}
+body.is-hall .hall{max-width:none;margin:0;transform-origin:top left;padding:20px 32px 20px}
+.hall .hhead .btn{align-self:center}
