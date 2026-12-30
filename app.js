@@ -332,12 +332,12 @@
     var me = S.me;
     if (!S.small || S.phase !== 'play') return '';
     if (S.timer_end) return '';
-    var can = me.team === S.small || me.host;
-    var h = '<div class="card gold"><h3>Подвоєні бали</h3><p class="sm">У команді «' + T[S.small].n + '» менше людей, тому один її гравець отримує за кожну особисту місію 20 балів замість 10. Обрати можна, доки не запущено таймер.</p><div class="sp"></div>';
+    var can = me.host;
+    var h = '<div class="card gold"><h3>Подвоєні бали</h3><p class="sm">У команді «' + T[S.small].n + '» менше людей, тому один її гравець отримує за кожну особисту місію 20 балів замість 10. ' + (me.host ? 'Команда називає тобі ім’я, а ти відмічаєш його тут. Змінити можна, доки не запущено таймер.' : 'Команда називає ім’я ведучій.') + '</p><div class="sp"></div>';
     if (can) h += '<div class="chips">' + team(S.small).map(function (p) {
       return '<button class="chip' + (S.double_id === p.id ? ' on' : '') + '" data-a="double" data-id="' + p.id + '" aria-pressed="' + (S.double_id === p.id) + '">' + esc(p.name) + '</button>';
     }).join('') + '</div>';
-    else h += '<p>' + (S.double_id ? 'Обрано: <b class="gold-t">' + esc(pname(S.double_id)) + '</b>' : 'Команда ще обирає.') + '</p>';
+    else h += '<p>' + (S.double_id ? 'Обрано: <b class="gold-t">' + esc(pname(S.double_id)) + '</b>' : 'Ще не обрано.') + '</p>';
     return h + '</div>';
   }
 
@@ -452,34 +452,19 @@
     }
     h += '<div class="sec">Зіллєваріння</div>';
     if (!me.team) return h + '<div class="note">Спершу обери факультет.</div>';
-    var P = S.potion[me.team], O = S.potion[me.team === 'A' ? 'B' : 'A'], cap = P.captain === me.id;
-    h += '<div class="card"><h3>Правила</h3><p class="sm">Три стакани, у кожному рівно три різні інгредієнти. Напою мінімум один чейсер, їжі мінімум чайна ложка. Інгредієнти можна повторювати в різних стаканах. Суперники куштують і називають склад, вписує капітан.</p></div>';
-    h += '<div class="card"><h3>Капітан команди</h3><p class="sm mut">Лише капітан вносить рецепти та здогадки.</p><div class="sp"></div><div class="chips">' +
-      team(me.team).map(function (p) {
-        return '<button class="chip' + (P.captain === p.id ? ' on' : '') + '" data-a="p-cap" data-id="' + p.id + '">' + esc(p.name) + '</button>';
-      }).join('') + '</div></div>';
-    if (!P.captain) return h;
-    if (cap) {
-      h += '<div class="card pot"><h3>1. Наш рецепт</h3>';
-      if (P.recipe_done) h += '<div class="note good">Рецепт збережено і сховано. Телефон можна давати суперникам.</div>' +
-        (O.guess_done ? '' : '<div class="sp"></div><button class="btn sm ghost" data-a="p-rclear">Переписати рецепт</button>');
-      else h += '<p class="sm mut">Заповни, поки суперники не бачать.</p><div class="sp"></div>' + gridInputs('recipe') + '<button class="btn pri w" data-a="p-rsave">Зберегти рецепт</button>';
-      h += '</div><div class="card pot"><h3>2. Що в зіллі суперників</h3>';
-      if (P.guess_done) h += '<div class="note good">Здогадки підтверджено. Чекаємо на перевірку.</div>';
-      else if (P.guess && !ui.guessEdit) {
-        [0, 1, 2].forEach(function (i) {
-          h += '<div class="lbl">Зілля ' + (i + 1) + '</div><p style="margin-bottom:8px">' + P.guess[i].map(function (x) { return esc(x || '—'); }).join(', ') + '</p>';
-        });
-        h += '<div class="note">Перевір, що вписано саме те, що ви казали. Після підтвердження змінити не можна.</div><div class="sp"></div>' +
-          '<div class="btns"><button class="btn ghost grow" data-a="p-gedit">Виправити</button><button class="btn pri grow" data-a="p-gdone">Підтвердити</button></div>';
-      } else h += '<p class="sm mut">Сюди вписують під диктовку те, що назвали куштувальники.</p><div class="sp"></div>' + gridInputs('guess') + '<button class="btn pri w" data-a="p-gsave">Зберегти здогадки</button>';
-      h += '</div>';
-    } else {
-      h += '<div class="card"><p>Капітан: <b class="gold-t">' + esc(pname(P.captain)) + '</b></p><div class="sp"></div>' +
-        '<p class="sm">Наш рецепт: ' + (P.recipe_done ? 'збережено' : 'ще не внесено') + '</p><p class="sm">Наші здогадки: ' +
-        (P.guess_done ? 'підтверджено' : P.guess ? 'внесено, чекають підтвердження' : 'ще не внесено') + '</p></div>';
-    }
-    h += '<div class="card"><p class="sm mut">Суперники: рецепт ' + (O.recipe_done ? 'збережено' : 'ще ні') + ', здогадки ' + (O.guess_done ? 'підтверджено' : 'ще ні') + '.</p></div>';
+    var P = S.potion[me.team], O = S.potion[me.team === 'A' ? 'B' : 'A'];
+    h += '<div class="note">Вносить хтось один із команди. Зараховується перше збережене, змінити потім не можна.</div><div class="sp"></div>';
+    h += '<div class="card pot"><h3>1. Наш рецепт</h3>';
+    if (P.recipe_done) h += '<div class="note good">Рецепт внесено й сховано до перевірки.</div>';
+    else h += '<p class="sm mut">Заповни, поки суперники не бачать.</p><div class="sp"></div>' + gridInputs('recipe') + '<button class="btn pri w" data-a="p-rsave">Зберегти рецепт</button>';
+    h += '</div><div class="card pot"><h3>2. Що в зіллі суперників</h3>';
+    if (P.guess_done) {
+      [0, 1, 2].forEach(function (i) {
+        h += '<div class="lbl">Зілля ' + (i + 1) + '</div><p style="margin-bottom:8px">' + (P.guess ? P.guess[i].map(function (x) { return esc(x || '—'); }).join(', ') : '') + '</p>';
+      });
+      h += '<div class="note good">Здогадки внесено. Чекаємо на перевірку.</div>';
+    } else h += '<p class="sm mut">Сюди вписують те, що назвали куштувальники.</p><div class="sp"></div>' + gridInputs('guess') + '<button class="btn pri w" data-a="p-gsave">Зберегти здогадки</button>';
+    h += '</div><div class="card"><p class="sm mut">Суперники: рецепт ' + (O.recipe_done ? 'внесено' : 'ще ні') + ', здогадки ' + (O.guess_done ? 'внесено' : 'ще ні') + '.</p></div>';
     return h;
   }
   function contestsHTML() {
@@ -489,8 +474,13 @@
       h += '<div class="card gold"><div class="lbl">Зараз іде конкурс</div><h2>' + esc(S.contest) + '</h2><div class="sp"></div><div class="bal">' + (hid() ? '? : ?' : d.A + ' : ' + d.B) + '</div></div>';
     }
     h += quidHTML(false) + potionHTML();
-    var rows = detailRows();
-    h += '<div class="sec">Усі конкурси</div><div class="card">' + (rows || '<p class="mut">Балів за конкурси ще немає.</p>') + '</div>';
+    var names = ['Зіпсована паличка', 'Лабіринт Тричаклунського турніру', 'Квідич', 'Зіллєваріння'], det = S.scores.detail || [];
+    det.forEach(function (d) { if (names.indexOf(d.label) < 0) names.push(d.label); });
+    h += '<div class="sec">Конкурси вечора</div><div class="card">' + names.map(function (n, i) {
+      var d = det.filter(function (x) { return x.label === n; })[0];
+      return '<div class="row" style="padding:7px 0;' + (i ? 'border-top:1px solid var(--line)' : '') + '"><span class="grow">' + esc(n) + (n === S.contest ? ' <span class="badge ok">зараз</span>' : '') + '</span><b>' +
+        (hid() ? '?' : d ? d.A + ' : ' + d.B : '<span class="mut">—</span>') + '</b></div>';
+    }).join('') + '</div>';
     return h;
   }
 
@@ -592,6 +582,7 @@
     h += '<div class="sec">Фінал</div><div class="card">' + (S.phase === 'final'
       ? '<p class="sm mut">Фінал відкрито: усі бачать розкриття місій. Скасувати бал можна на вкладці «Фінал».</p><div class="sp"></div><button class="btn sm" data-a="unfinal">Повернутись до гри</button>'
       : '<p class="sm mut">Усім відкриються чужі місії та підсумковий рахунок.</p><div class="sp"></div><button class="btn pri w" data-a="final">Перейти до фіналу</button>') + '</div>';
+    h += '<div class="sec">Почати спочатку</div><div class="card"><p class="sm mut">Обнуляє бали, місії, відповіді, зілля й таймер і повертає всіх у лобі. Розподіл по командах лишається, як є.</p><div class="sp"></div><button class="btn w" data-a="restart">Почати спочатку (команди лишаються)</button></div>';
     h += '<div class="sec">Небезпечна зона</div><div class="card"><p class="sm mut">Повністю обнуляє гру: факультети, бали, відповіді, зілля.</p><div class="sp"></div><button class="btn sm bad" data-a="reset">Скинути всю гру</button></div>';
     return h;
   }
@@ -745,7 +736,7 @@
       h = '<div class="ib"><img src="img/crest.jpg?v=2" alt=""><h1>' + SL[it].t + '</h1><ul>' + SL[it].li.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' + (SL[it].p && S.small ? '<p class="xp">' + SL[it].p + '</p>' : '') + '</div>';
     } else if (it === 2 && S.small) {
       h = '<div class="ib">' + crests(S.small) + '<h1>' + T[S.small].n + '</h1><p class="big">Вас менше, тому оберіть одного гравця.<br>Він отримуватиме за кожну особисту місію <b>20 балів замість 10</b>.</p>' +
-        '<p class="pick">' + (S.double_id ? 'Обрано: <b>' + esc(pname(S.double_id)) + '</b>' : 'Оберіть у телефоні на вкладці «Місії»') + '</p></div>';
+        '<p class="pick">' + (S.double_id ? 'Обрано: <b>' + esc(pname(S.double_id)) + '</b>' : 'Назвіть ім’я ведучій') + '</p></div>';
     } else if (it === 2) {
       h = '<div class="ib"><h1>Команди рівні</h1><p class="big">Подвоєні бали сьогодні не потрібні.</p></div>';
     }
@@ -885,22 +876,16 @@
           });
         })(+g('id'));
         break;
-      case 'p-cap': act('potion_captain', { id: +g('id') }); break;
       case 'p-rsave':
         if (!filled(ui.recipe)) { toast('Заповни всі 9 інгредієнтів'); break; }
-        ask('Зберегти рецепт?', 'Після збереження рецепт сховається з екрана до перевірки.', 'Зберегти', function () {
-          act('potion_recipe', { recipe: trimGrid(ui.recipe) }).then(function (r) { if (r && r.ok) ui.recipe = blank(); render(); });
+        ask('Зберегти рецепт?', 'Рецепт сховається до перевірки. Змінити його потім не можна.', 'Зберегти', function () {
+          call('hg_potion', { kind: 'recipe', data: trimGrid(ui.recipe) }).then(function (r) { if (r && r.ok) ui.recipe = blank(); render(); });
         });
         break;
-      case 'p-rclear': ask('Переписати рецепт?', 'Старий рецепт буде стерто, вписати треба заново.', 'Стерти', function () { act('potion_recipe_clear'); }); break;
       case 'p-gsave':
-        act('potion_guess', { guess: trimGrid(ui.guess), done: false }).then(function (r) { if (r && r.ok) { ui.guessEdit = false; render(); } });
-        break;
-      case 'p-gedit':
-        ui.guess = S.potion[S.me.team].guess.map(function (r) { return r.slice(); }); ui.guessEdit = true; render(); break;
-      case 'p-gdone':
-        ask('Підтвердити здогадки?', 'Після підтвердження змінити нічого не можна.', 'Підтвердити', function () {
-          act('potion_guess', { guess: S.potion[S.me.team].guess, done: true });
+        if (!filled(ui.guess)) { toast('Заповни всі 9 полів'); break; }
+        ask('Зберегти здогадки?', 'Це остаточна відповідь команди. Змінити її потім не можна.', 'Зберегти', function () {
+          call('hg_potion', { kind: 'guess', data: trimGrid(ui.guess) }).then(function (r) { if (r && r.ok) ui.guess = blank(); render(); });
         });
         break;
       case 'p-mark': act('potion_mark', { team: g('t'), i: +g('i'), j: +g('j'), ok: g('ok') === '1' }); break;
@@ -931,6 +916,15 @@
       case 'final': ask('Перейти до фіналу?', 'Усі побачать чужі місії та підсумок.', 'До фіналу', function () { act('final').then(function () { ui.tab = 'mis'; render(); }); }); break;
       case 'unfinal': act('play'); break;
       case 'void': act('void', { id: +g('id'), n: +g('n'), v: g('v') === '1' }); break;
+      case 'restart':
+        ask('Почати спочатку?', 'Бали, позначки місій, відповіді, зілля й таймер буде обнулено. Команди залишаться.', 'Почати спочатку', function () {
+          var keep = S.players.filter(function (p) { return p.house; }).map(function (p) { return [p.id, p.house]; });
+          act('reset', { confirm: 'RESET' }).then(function () {
+            var step = function () { var j = keep.shift(); if (!j) { ui.tab = 'mis'; ui.pick = {}; ui.openQ = null; return pull().then(render); } return rpc('hg_assign', { k: K, pid: j[0], h: j[1] }).then(step); };
+            return step();
+          });
+        });
+        break;
       case 'reset':
         ask('Скинути всю гру?', 'Факультети, бали, відповіді та зілля буде стерто для всіх. Це не можна скасувати.', 'Так, скинути', function () {
           act('reset', { confirm: 'RESET' }).then(function () { ui.tab = 'mis'; ui.pick = {}; ui.openQ = null; render(); });
