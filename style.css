@@ -222,3 +222,5 @@ body.is-hall .hall{max-width:none;margin:0;transform-origin:top left;padding:20p
 .hall .names li{font-size:30px;display:flex;align-items:center;gap:8px}
 .hall .names .hd{width:14px;height:14px}
 .hall .note{font-size:22px;text-align:center}
+
+.hall .score .nm{font-size:20px;color:var(--mute);margin-top:14px;line-height:1.4}

@@ -243,7 +243,8 @@
         (hall ? '<div class="tn">' + T[t].n + '</div>' : '') +
         '<div class="tot" aria-label="Разом ' + x.total + '">' + x.total + '</div>' +
         '<div class="br"><span>Конкурси</span><b>' + x.contests + '</b><span>Додаткові завдання</span><b>' + x.quiz +
-        '</b><span>Таємні місії</span><b>' + x.missions + '</b></div></div>';
+        '</b><span>Таємні місії</span><b>' + x.missions + '</b></div>' +
+        (hall ? '<div class="nm">' + team(t).map(function (p) { return esc(p.name); }).join(' · ') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
   }
   function topHTML() {
