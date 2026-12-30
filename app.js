@@ -29,7 +29,7 @@
   var prevFeed = null, prevDet = null, queue = [], playing = false, soundOn = false, actx = null, sumShown = false, pend = {};
   var ui = {
     tab: 'mis', openQ: null, pick: {}, recipe: blank(), guess: blank(), guessEdit: false,
-    cname: '', mins: '', busy: false, rv: 0, finalAt: 0, seenPhase: null
+    cname: '', mins: '', busy: false, rv: 0, finalAt: 0, seenPhase: null, quidOn: false
   };
   function blank() { return [['', '', ''], ['', '', ''], ['', '', '']]; }
 
@@ -400,6 +400,7 @@
       return '<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span class="grow">' + esc(d.label) + '</span><b>' + d.A + ' : ' + d.B + '</b></div>';
     }).join('');
   }
+  function quidLive() { var q = S && S.quid; return !!(q && q.active && q.end && q.end > Date.now() + offset); }
   function quidScore() { return (S.scores.detail || []).filter(function (x) { return x.label === 'Квідич'; })[0] || { A: 0, B: 0 }; }
   function quidHTML(hall) {
     var q = S.quid || {}, d = quidScore();
@@ -617,9 +618,16 @@
   // ---------- велика зала ----------
   function hallHTML() {
     var h = '<div class="hall"><div class="hhead"><img src="img/crest.jpg?v=2" alt=""><h1>Новорічний кубок</h1>' +
-      (soundOn ? '' : '<button class="btn pri snd" data-a="sound">Звук вимкнено. Клацни будь-де на цьому екрані</button>') +
       (document.fullscreenElement || !document.documentElement.requestFullscreen ? '' : '<button class="btn sm" data-a="fs">На весь екран</button>') +
       (S.phase === 'lobby' ? '<button class="btn sm" data-a="demo">Тест оголошення</button>' : '');
+    var qq = S.quid || {};
+    if (S.phase === 'play' && quidLive()) {
+      // квідич: великий таймер, хто кидає і скільки балів набрано просто зараз
+      var qd = quidScore(), qt = qq.active, ot = qt === 'A' ? 'B' : 'A';
+      return h + '</div><div class="qv t ' + qt + '">' + crests(qt) + '<div class="qn">Квідич · кидає команда</div><div class="qname">' + T[qt].n + '</div>' +
+        tm(qq.end, 'qtime') + '<div class="qpts"><span>Бали за квідич</span><b>' + (hid() ? '?' : qd[qt]) + '</b></div>' +
+        '<div class="qoth">' + T[ot].n + ': ' + (hid() ? '?' : qd[ot]) + ' · велике кільце 10, середнє 20, найменше 40</div></div></div>';
+    }
     if (S.phase !== 'final') {
       if (S.locked) h += '<div class="tl"><div class="mut">Місії завершено</div><span class="timer">0:00</span></div>';
       else if (S.timer_end) h += '<div class="tl"><div class="mut">До кінця місій</div>' + tm(S.timer_end) + '</div>';
@@ -952,6 +960,8 @@
     for (i = 0; i < els.length; i++) els[i].textContent = fmt(+els[i].getAttribute('data-end') - now);
     // коли таймер добігає кінця, одразу підтягнути стан
     if (S && S.timer_end && !S.locked && now >= S.timer_end && !document.hidden) pull();
+    // великий екран: перемкнутись на вигляд квідичу й назад, коли таймер стартує чи спливає
+    if (S && S.hall) { var ql = quidLive(); if (ql !== ui.quidOn) { ui.quidOn = ql; render(); } }
   }, 500);
   setInterval(function () { if (!document.hidden) pull(); }, 2000);
   setInterval(function () { if (S && S.hall && S.phase === 'final') { ui.rv++; render(); } }, 10000);

@@ -265,3 +265,17 @@ body.is-hall .hall{max-width:none;margin:0;transform-origin:top left;padding:20p
 
 #intro{padding:0 4vw;overflow:hidden}
 #intro .ib{transform-origin:center center}
+
+/* великий екран: квідич */
+.hall .qv{position:relative;overflow:hidden;text-align:center;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:28px;padding:26px 24px 30px}
+.hall .qv::before{content:'';position:absolute;left:0;right:0;top:0;height:10px}
+.hall .qv.A::before{background:linear-gradient(90deg,var(--g) 50%,var(--h) 50%)}
+.hall .qv.B::before{background:linear-gradient(90deg,var(--s) 50%,var(--r) 50%)}
+.hall .qv .cr{display:flex;justify-content:center;gap:12px}
+.hall .qv .cr img{height:150px;width:auto}
+.hall .qv .qn{font-size:24px;color:var(--mute);margin-top:8px}
+.hall .qv .qname{font-family:var(--head);font-size:52px;color:var(--ink);line-height:1.1}
+.hall .qv .qtime{display:block;font-family:var(--head);font-size:260px;line-height:1;color:var(--gold2);font-variant-numeric:tabular-nums;margin:6px 0}
+.hall .qv .qpts{display:flex;justify-content:center;align-items:baseline;gap:22px;font-size:34px;color:var(--mute)}
+.hall .qv .qpts b{font-family:var(--head);font-size:120px;line-height:1;color:var(--gold2)}
+.hall .qv .qoth{font-size:22px;color:var(--mute);margin-top:10px}
