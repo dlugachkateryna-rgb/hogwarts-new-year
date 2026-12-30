@@ -16,6 +16,7 @@
     B: { n: 'Слизерин + Рейвенклов', hs: ['s', 'r'] }
   };
   var PRESETS = ['Зіпсована паличка', 'Лабіринт Тричаклунського турніру'];
+  var ROUND = { 'Зіпсована паличка': 2 }; // скільки десятків дає перемога в раунді (типово 1)
 
   // ---------- ключ доступу ----------
   var K = new URLSearchParams(location.search).get('k');
@@ -534,11 +535,13 @@
     if (S.contest) {
       var d = (S.scores.detail || []).filter(function (x) { return x.label === S.contest; })[0] || { A: 0, B: 0 };
       h += '<div class="lbl">Зараз</div><h3>' + esc(S.contest) + '</h3><div class="sp"></div><div class="pult">' + ['A', 'B'].map(function (t) {
-        return '<button class="btn big" data-a="point" data-t="' + t + '" aria-label="Плюс десять балів: ' + T[t].n + '">' + crests(t) + '<span>+10 · ' + d[t] + '</span></button>';
+        var rp = ROUND[S.contest] || 1, alt = rp === 1 ? 2 : 1;
+        return '<div><button class="btn big w" data-a="point" data-t="' + t + '" data-p="' + rp + '" aria-label="Плюс ' + rp * 10 + ' балів: ' + T[t].n + '">' + crests(t) + '<span>+' + rp * 10 + ' · ' + d[t] + '</span></button>' +
+          '<div class="sp"></div><button class="btn sm ghost w" data-a="point" data-t="' + t + '" data-p="' + alt + '">+' + alt * 10 + '</button></div>';
       }).join('') + '</div><div class="sp"></div><div class="btns"><button class="btn sm ghost grow" data-a="undo">Скасувати останній бал</button>' +
         '<button class="btn sm grow" data-a="contest" data-n="">Завершити конкурс</button></div>';
     } else {
-      h += '<p class="sm mut">Обери конкурс, і з’являться кнопки «+10» для кожної команди.</p><div class="sp"></div><div class="btns">' + PRESETS.map(function (n) {
+      h += '<p class="sm mut">Обери конкурс, і з’являться кнопки балів для кожної команди. «Зіпсована паличка» дає 20 за раунд, інші конкурси 10.</p><div class="sp"></div><div class="btns">' + PRESETS.map(function (n) {
         return '<button class="btn sm" data-a="contest" data-n="' + esc(n) + '">' + esc(n) + '</button>';
       }).join('') + '</div><div class="sp"></div><div class="row"><input class="field" id="cname" data-d="cname" placeholder="Інша назва" aria-label="Назва конкурсу" maxlength="40" value="' + esc(ui.cname) +
         '"><button class="btn sm pri" data-a="contest-custom">Почати</button></div>';
@@ -668,9 +671,9 @@
     4: { t: 'Зіпсована паличка', clip: 'rule4', li: [
       'Команди шикуються у дві колони, як першокурсники перед Сортувальним капелюхом.',
       'Останньому в колоні показують закляття. Він малює рух палички пальцем на спині того, хто попереду.',
-      'Так закляття мандрує до першого. Це невербальні чари: ні слова, ні підказки.',
+      'Так закляття мандрує до першого. Це невербальні чари: без слів і без підказок.',
       'Перший знаходить закляття на аркуші й вигукує його назву.',
-      'Команда, що першою назвала правильно, отримує 10 балів.'] },
+      'Команда, що першою назвала правильно, отримує 20 балів.'] },
     5: { t: 'Лабіринт Тричаклунського турніру', clip: 'rule5', li: [
       'Від кожної команди до лабіринту входить один чемпіон із зав’язаними очима.',
       'На шляху пастки-стаканчики, а в кінці чекає Кубок.',
@@ -852,7 +855,7 @@
         if (!ui.cname.trim()) { toast('Впиши назву конкурсу'); break; }
         act('contest', { name: ui.cname.trim() }).then(function () { ui.cname = ''; });
         break;
-      case 'point': act('point', { team: g('t'), pts: 1 }); break;
+      case 'point': act('point', { team: g('t'), pts: +g('p') || 1 }); break;
       case 'undo': act('undo'); break;
       case 'bonus': act('point', { team: g('t'), pts: +g('p'), label: 'Бонуси та штрафи' }); break;
       case 'quid-start': act('quid_start', { team: g('t') }); break;
