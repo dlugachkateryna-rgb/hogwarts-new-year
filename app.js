@@ -455,8 +455,18 @@
     }
     return h + '<p class="sm mut" style="margin-top:6px">Ліворуч ' + T.A.n + ', праворуч ' + T.B.n + '.</p></div>';
   }
+  function assignHTML() {
+    var L = { g: 'Ґ', h: 'Г', s: 'С', r: 'Р' };
+    return '<div class="sec">Гравці та факультети</div><div class="card"><p class="sm mut">Тут можна вручну додати до команди того, хто запізнюється, або пересадити гравця. Повторний дотик до обраного факультету прибирає гравця з гри.</p><div class="sp"></div>' +
+      S.players.map(function (p) {
+        return '<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span class="grow">' + esc(p.name) + '</span>' + ['g', 'h', 's', 'r'].map(function (k) {
+          return '<button class="chip' + (p.house === k ? ' on' : '') + '" style="padding:6px 9px" data-a="assign" data-id="' + p.id + '" data-h="' + (p.house === k ? '' : k) +
+            '" aria-pressed="' + (p.house === k) + '" aria-label="' + esc(p.name) + ': ' + H[k].n + '"><span class="hd ' + k + '"></span>' + L[k] + '</button>';
+        }).join('') + '</div>';
+      }).join('') + '<p class="sm mut" style="margin-top:6px">Ґ Ґрифіндор, Г Гафелпаф, С Слизерин, Р Рейвенклов.</p></div>';
+  }
   function hostHTML() {
-    var h = logHTML(), q = S.quid || {}, st = S.potion.stage;
+    var h = logHTML() + assignHTML(), q = S.quid || {}, st = S.potion.stage;
     h += '<div class="sec">Таймер місій і завдань</div><div class="card">' +
       (S.timer_end ? '<div class="row"><div class="grow">' + (S.locked ? '<span class="timer">0:00</span>' : tm(S.timer_end)) + '</div><button class="btn sm bad" data-a="timer" data-m="0">Скинути</button></div>'
         : '<p class="sm mut">Обери тривалість. Відлік стартує одразу і видно всім. Коли він закінчиться, місії та додаткові завдання заблокуються.</p><div class="sp"></div>' +
@@ -658,6 +668,9 @@
       case 'm-yes': var f = modalYes; closeModal(); if (f) f(); break;
       case 'go': ui.tab = g('tab'); render(); window.scrollTo(0, 0); break;
       case 'house': act('house', { house: g('h') }); break;
+      case 'assign':
+        rpc('hg_assign', { k: K, pid: +g('id'), h: g('h') || null }).then(function (r) { if (r && r.error) toast(r.error); if (r && r.message) toast('Не вдалося змінити'); pull(); }, function () { toast('Немає зв’язку. Спробуй ще раз.'); });
+        break;
       case 'double': act('double', { id: +g('id') }); break;
       case 'start': act('start'); break;
       case 'mission': act('mission', { n: +g('n'), done: !S.me['d' + g('n')] }); break;
