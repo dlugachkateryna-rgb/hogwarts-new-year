@@ -178,7 +178,7 @@
       el.className = 'on';
       clearTimeout(miniT); miniT = setTimeout(function () { el.className = ''; }, 1700);
     }
-    if (soundOn) { if (!clip('p' + n)) chime(); }
+    clip('p' + n);
   }
   function announce(pts, who, hs) {
     queue.push({ pts: pts, who: who, hs: hs });
@@ -230,8 +230,8 @@
       el.innerHTML = '<div class="ab"><div class="cr">' + a.hs.map(function (h) { return crest(h); }).join('') + '</div><div class="at">' + esc(text) + '</div></div>';
       el.className = 'on';
     }
-    if (soundOn) { chime(); if (!minus && H[a.who]) setTimeout(function () { clip(a.who + n); }, 600); }
-    setTimeout(nextAnn, queue.length > 2 ? 3200 : 4200);
+    if (soundOn && !minus && H[a.who]) clip(a.who + n);
+    setTimeout(nextAnn, 3000);
   }
 
   // ---------- спільні блоки ----------
@@ -682,7 +682,7 @@
       case 'sound':
         soundOn = true;
         try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e2) { /* ok */ }
-        loadClips(); chime();
+        loadClips();
         render(); break;
       case 'm-yes': var f = modalYes; closeModal(); if (f) f(); break;
       case 'go': ui.tab = g('tab'); render(); window.scrollTo(0, 0); break;
