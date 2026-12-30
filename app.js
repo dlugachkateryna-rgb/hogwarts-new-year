@@ -178,7 +178,7 @@
       el.className = 'on';
       clearTimeout(miniT); miniT = setTimeout(function () { el.className = ''; }, 1700);
     }
-    if (soundOn) { chime(); setTimeout(function () { say(n + ' points!'); }, 250); }
+    if (soundOn) { if (!clip('p' + n)) chime(); }
   }
   function announce(pts, who, hs) {
     queue.push({ pts: pts, who: who, hs: hs });
@@ -195,23 +195,19 @@
       });
     } catch (e) { /* без звуку теж працює */ }
   }
-  function pickVoice() {
-    var vs = [];
-    try { vs = speechSynthesis.getVoices() || []; } catch (e) { /* ok */ }
-    var by = function (re) { return vs.filter(function (x) { return re.test(x.name); })[0]; };
-    return by(/Google UK English Male/i) || by(/^Daniel/i) || by(/Google UK English/i) ||
-      vs.filter(function (x) { return /en[-_]GB/i.test(x.lang); })[0] || vs.filter(function (x) { return /^en/i.test(x.lang); })[0] || null;
+  // записані фрази: особисті бали (g10…r20) і влучання у квідичі (p10, p20, p40)
+  var CLIPS = {}, CLIP_KEYS = ['g10', 'g20', 'h10', 'h20', 's10', 's20', 'r10', 'r20', 'p10', 'p20', 'p40'];
+  function loadClips() {
+    CLIP_KEYS.forEach(function (k) {
+      if (CLIPS[k]) return;
+      try { var a = new Audio('audio/' + k + '.mp3'); a.preload = 'auto'; a.load(); CLIPS[k] = a; } catch (e) { /* ok */ }
+    });
   }
-  try { if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); }; } } catch (e) { /* ok */ }
-  function say(text) {
-    try {
-      if (!soundOn || !window.speechSynthesis) return;
-      speechSynthesis.cancel(); speechSynthesis.resume();
-      var u = new SpeechSynthesisUtterance(text), v = pickVoice();
-      if (v) u.voice = v;
-      u.lang = v ? v.lang : 'en-GB'; u.rate = 1; u.pitch = 1; u.volume = 1;
-      speechSynthesis.speak(u);
-    } catch (e) { /* ok */ }
+  function clip(k) {
+    var a = CLIPS[k];
+    if (!soundOn || !a) return false;
+    try { a.pause(); a.currentTime = 0; var pr = a.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) { return false; }
+    return true;
   }
   function nextAnn() {
     var a = queue.shift(), el = document.getElementById('ann');
@@ -234,8 +230,8 @@
       el.innerHTML = '<div class="ab"><div class="cr">' + a.hs.map(function (h) { return crest(h); }).join('') + '</div><div class="at">' + esc(text) + '</div></div>';
       el.className = 'on';
     }
-    if (soundOn) { chime(); setTimeout(function () { say(text); }, 550); }
-    setTimeout(nextAnn, queue.length > 2 ? 2600 : 4200);
+    if (soundOn) { chime(); if (!minus && H[a.who]) setTimeout(function () { clip(a.who + n); }, 600); }
+    setTimeout(nextAnn, queue.length > 2 ? 3200 : 4200);
   }
 
   // ---------- спільні блоки ----------
@@ -671,14 +667,14 @@
     switch (a) {
       case 'm-no': closeModal(); break;
       case 'demo':
-        if (!soundOn) { soundOn = true; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e4) { /* ok */ } render(); }
+        if (!soundOn) { soundOn = true; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e4) { /* ok */ } loadClips(); render(); }
         announce(10, 'g', ['g']); announce(40, 'A', T.A.hs); announce(20, 'B', T.B.hs);
         break;
       case 'fs': try { document.documentElement.requestFullscreen(); } catch (e3) { /* ok */ } break;
       case 'sound':
         soundOn = true;
         try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e2) { /* ok */ }
-        chime(); setTimeout(function () { say('Sound is on. Let the games begin!'); }, 550);
+        loadClips(); chime();
         render(); break;
       case 'm-yes': var f = modalYes; closeModal(); if (f) f(); break;
       case 'go': ui.tab = g('tab'); render(); window.scrollTo(0, 0); break;
