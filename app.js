@@ -25,7 +25,7 @@
 
   var S = null, LOG = null, lastKey = '', offset = 0, online = true;
   var EN = { g: 'Gryffindor', h: 'Hufflepuff', s: 'Slytherin', r: 'Ravenclaw', A: 'Gryffindor and Hufflepuff', B: 'Slytherin and Ravenclaw' };
-  var prevFeed = null, prevDet = null, queue = [], playing = false, soundOn = false, actx = null, sumShown = false, lastTeam = null, pend = {};
+  var prevFeed = null, prevDet = null, queue = [], playing = false, soundOn = false, actx = null, sumShown = false, pend = {};
   var ui = {
     tab: 'mis', openQ: null, pick: {}, recipe: blank(), guess: blank(), guessEdit: false,
     cname: '', mins: '', busy: false, rv: 0
@@ -171,7 +171,8 @@
         var hold = l === s.contest || (l === 'Зіллєваріння' && s.potion.stage !== 'done') ||
           (l === 'Квідич' && q.active && q.end > s.now);
         if (hold) return;
-        ['A', 'B'].forEach(function (t) { if (pend[l][t]) announce(pend[l][t], t, T[t].hs); });
+        if (l === 'Бонуси та штрафи') ['A', 'B'].forEach(function (t) { if (pend[l][t]) announce(pend[l][t], t, T[t].hs); });
+        else if (pend[l].A || pend[l].B) { queue.push({ sum: true }); if (!playing) nextAnn(); }
         delete pend[l];
       });
     }
@@ -203,7 +204,7 @@
     } catch (e) { /* без звуку теж працює */ }
   }
   // записані фрази: особисті бали (g10…r20) і влучання у квідичі (p10, p20, p40)
-  var CLIPS = {}, CLIP_KEYS = ['g10', 'g20', 'h10', 'h20', 's10', 's20', 'r10', 'r20', 'p10', 'p20', 'p40', 'intro'];
+  var CLIPS = {}, CLIP_KEYS = ['g10', 'g20', 'h10', 'h20', 's10', 's20', 'r10', 'r20', 'p10', 'p20', 'p40', 'm10', 'intro', 'rule3', 'rule4', 'rule5', 'rule6', 'rule7', 'scores', 'winA', 'winB', 'tie'];
   function loadClips() {
     CLIP_KEYS.forEach(function (k) {
       if (CLIPS[k]) return;
@@ -216,28 +217,43 @@
     try { a.pause(); a.currentTime = 0; var pr = a.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) { return false; }
     return true;
   }
+  function sumHTML() {
+    var a = S.scores.A.total, b = S.scores.B.total, lead = a > b ? 'A' : b > a ? 'B' : null;
+    return '<div class="sum">' + ['A', 'B'].map(function (t) {
+      return '<div class="sh ' + t + (t === lead ? ' hot' : '') + '">' + (t === lead ? '<div class="ld">Попереду</div>' : '') + crests(t) +
+        '<div class="sn">' + T[t].n + '</div><div class="st">' + S.scores[t].total + '</div></div>';
+    }).join('') + '</div>';
+  }
   function nextAnn() {
     var a = queue.shift(), el = document.getElementById('ann');
+    if (a && a.sum) {
+      // кінець конкурсу: одразу підсумок із голосом
+      if (queue.length && queue[0].sum) return nextAnn();
+      playing = true; sumShown = true;
+      if (el && S && S.scores) { el.innerHTML = sumHTML(); el.className = 'on'; }
+      clip('scores');
+      setTimeout(nextAnn, 6000);
+      return;
+    }
     if (!a) {
       if (!sumShown && el && S && S.scores) {
         sumShown = true;
-        el.innerHTML = '<div class="sum">' + ['A', 'B'].map(function (t) {
-          return '<div class="sh ' + t + (t === lastTeam ? ' hot' : '') + '">' + crests(t) + '<div class="sn">' + T[t].n + '</div><div class="st">' + S.scores[t].total + '</div></div>';
-        }).join('') + '</div>';
+        el.innerHTML = sumHTML();
         el.className = 'on';
         setTimeout(nextAnn, 4500);
         return;
       }
       playing = false; sumShown = false; if (el) el.className = ''; return;
     }
-    playing = true; sumShown = false; lastTeam = H[a.who] ? H[a.who].team : a.who;
+    playing = true; sumShown = false;
     var minus = a.pts < 0, n = Math.abs(a.pts);
     var text = n + ' points ' + (minus ? 'from ' : 'to ') + EN[a.who] + '!';
     if (el) {
       el.innerHTML = '<div class="ab"><div class="cr">' + a.hs.map(function (h) { return crest(h); }).join('') + '</div><div class="at">' + esc(text) + '</div></div>';
       el.className = 'on';
     }
-    if (soundOn && !minus && H[a.who]) clip(a.who + n);
+    if (H[a.who]) { if (!minus) clip(a.who + n); }
+    else clip((minus ? 'm' : 'p') + n);
     setTimeout(nextAnn, 3000);
   }
 
@@ -491,7 +507,7 @@
     var h = '', q = S.quid || {}, st = S.potion.stage, it = q.intro || 0;
     if (S.phase === 'play') {
       h += '<div class="sec">Вступ на великому екрані</div><div class="card"><p class="sm mut">Що зараз показує великий екран поверх рахунку.</p><div class="sp"></div><div class="btns">' +
-        [[1, 'Правила місій'], [2, 'Вибір гравця ×2'], [0, 'Сховати']].map(function (x) {
+        [[1, 'Правила місій'], [2, 'Вибір гравця ×2'], [3, 'Додаткові завдання'], [4, 'Зіпсована паличка'], [5, 'Лабіринт'], [6, 'Квідич'], [7, 'Зіллєваріння'], [0, 'Сховати']].map(function (x) {
           return '<button class="btn sm' + (it === x[0] ? ' pri' : '') + '" data-a="intro" data-n="' + x[0] + '" aria-pressed="' + (it === x[0]) + '">' + x[1] + '</button>';
         }).join('') + '</div></div>' + doubleHTML();
     }
@@ -540,8 +556,10 @@
     if (st !== 'off') h += '<button class="btn sm bad" data-a="p-reset">Скинути</button>';
     h += '</div></div>';
 
-    h += '<div class="sec">Бонуси та штрафи</div><div class="card"><div class="pult">' + ['A', 'B'].map(function (t) {
-      return '<div><div class="sm mut" style="margin-bottom:6px">' + T[t].n + '</div><div class="btns"><button class="btn sm grow" data-a="bonus" data-t="' + t + '" data-p="1">+10</button><button class="btn sm grow" data-a="bonus" data-t="' + t + '" data-p="-1">−10</button></div></div>';
+    h += '<div class="sec">Бали від ведучої</div><div class="card"><p class="sm mut">Додає чи знімає бали просто від тебе. На великому екрані одразу з’явиться оголошення.</p><div class="sp"></div><div class="pult">' + ['A', 'B'].map(function (t) {
+      return '<div><div class="row" style="margin-bottom:6px">' + crests(t).replace('class="cr"', 'class="cr qcr"') + '</div><div class="btns">' + [[1, '+10'], [2, '+20'], [4, '+40']].map(function (x) {
+        return '<button class="btn sm grow" data-a="bonus" data-t="' + t + '" data-p="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div><div class="sp"></div><button class="btn sm bad w" data-a="bonus" data-t="' + t + '" data-p="-1">−10</button></div>';
     }).join('') + '</div></div>';
 
     h += '<div class="sec">Фінал</div><div class="card">' + (S.phase === 'final'
@@ -622,17 +640,50 @@
     return h + '</div>';
   }
 
-  var lastIntro = 0;
+  var SL = {
+    1: { t: 'Таємні місії', clip: 'intro', li: [
+      'У кожного в телефоні дві таємні місії. Обидві стосуються однієї людини, вашої цілі.',
+      'Кожна виконана місія приносить вашій команді 10 балів. Виконали — поставте галочку в телефоні.',
+      'Нікому не кажіть, яка у вас місія і хто ваша ціль. Навіть своїй команді.',
+      'Якщо ваша ціль у вашій же команді, потрібен свідок із команди суперників, який бачив, що місію виконано.',
+      'Таймер у кутку цього екрана і в телефоні показує, скільки часу лишилось.'] },
+    3: { t: 'Додаткові завдання', clip: 'rule3', li: [
+      'У телефоні на вкладці «Завдання» вісім логічних загадок.',
+      'На кожну загадку команда має одну спробу: хто перший відповів, той відповів за всіх.',
+      'Правильна відповідь приносить 10 балів.',
+      'Шукати в інтернеті й рахувати на калькуляторі не можна. Радитися з командою можна.',
+      'Завдання закриються разом із таймером місій.'] },
+    4: { t: 'Зіпсована паличка', clip: 'rule4', li: [
+      'Команди стають у дві колони, одне за одним.',
+      'Останньому в колоні показують закляття. Він малює рух палички пальцем на спині того, хто попереду.',
+      'Так рух передається до першого. Розмовляти й підказувати не можна.',
+      'Перший знаходить закляття на аркуші й називає його вголос.',
+      'Команда, що першою назвала правильно, отримує 10 балів.'] },
+    5: { t: 'Лабіринт Тричаклунського турніру', clip: 'rule5', li: [
+      'Від кожної команди виходить один гравець із зав’язаними очима.',
+      'На підлозі стоять стаканчики, а в кінці чекає Кубок.',
+      'Команда голосом веде свого гравця: прямо, лівіше, переступи.',
+      'Наступив на стаканчик — повертаєшся на старт.',
+      'Хто першим узяв Кубок, приносить команді 10 балів.'] },
+    6: { t: 'Квідич', clip: 'rule6', li: [
+      'Кожна команда має дві хвилини.',
+      'Кидайте кульки в кільця з-за лінії. Заступати за лінію не можна.',
+      'Велике кільце дає 10 балів, середнє 20, найменше 40.',
+      'Кульки підбираєте самі й кидаєте знову.',
+      'Усі влучання за дві хвилини додаються до рахунку команди.'] },
+    7: { t: 'Зіллєваріння', clip: 'rule7', li: [
+      'Кожна команда готує три зілля. У кожному рівно три інгредієнти.',
+      'Напою щонайменше один чейсер, їжі щонайменше чайна ложка.',
+      'Капітан записує рецепт у телефон, поки суперники не бачать.',
+      'Суперники куштують і називають, що всередині. Їхні здогадки теж записує капітан.',
+      'За кожен вгаданий інгредієнт 10 балів. Найбільше можна заробити 90.'] }
+  };
+  var lastIntro = 0, lastPhase = null;
   function introRender() {
     var el = document.getElementById('intro'), it = S && S.hall && S.phase === 'play' ? ((S.quid || {}).intro || 0) : 0, h = '';
     if (!el) return;
-    if (it === 1) {
-      h = '<div class="ib"><img src="img/crest.jpg?v=2" alt=""><h1>Таємні місії</h1><ul>' +
-        '<li>У кожного в телефоні дві таємні місії. Обидві стосуються однієї людини, вашої цілі.</li>' +
-        '<li>Кожна виконана місія приносить вашій команді 10 балів. Виконали — поставте галочку в телефоні.</li>' +
-        '<li>Нікому не кажіть, яка у вас місія і хто ваша ціль. Навіть своїй команді.</li>' +
-        '<li>Якщо ваша ціль у вашій же команді, потрібен свідок із команди суперників, який бачив, що місію виконано.</li>' +
-        '<li>Таймер у кутку цього екрана і в телефоні показує, скільки часу лишилось.</li></ul></div>';
+    if (SL[it]) {
+      h = '<div class="ib"><img src="img/crest.jpg?v=2" alt=""><h1>' + SL[it].t + '</h1><ul>' + SL[it].li.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
     } else if (it === 2 && S.small) {
       h = '<div class="ib">' + crests(S.small) + '<h1>' + T[S.small].n + '</h1><p class="big">Вас менше, тому оберіть одного гравця.<br>Він отримуватиме за кожну особисту місію <b>20 балів замість 10</b>.</p>' +
         '<p class="pick">' + (S.double_id ? 'Обрано: <b>' + esc(pname(S.double_id)) + '</b>' : 'Оберіть у телефоні на вкладці «Місії»') + '</p></div>';
@@ -641,9 +692,19 @@
     }
     if (el.innerHTML !== h) el.innerHTML = h;
     el.className = h ? 'on' : '';
-    if (it === 1 && lastIntro !== 1) clip('intro');
-    if (it !== 1 && lastIntro === 1 && CLIPS.intro) { try { CLIPS.intro.pause(); } catch (e) { /* ok */ } }
+    if (it !== lastIntro) {
+      if (SL[lastIntro] && CLIPS[SL[lastIntro].clip]) { try { CLIPS[SL[lastIntro].clip].pause(); } catch (e) { /* ok */ } }
+      if (SL[it]) clip(SL[it].clip);
+    }
     lastIntro = it;
+    // фінал: оголошення переможця
+    if (S && S.hall) {
+      if (S.phase === 'final' && lastPhase && lastPhase !== 'final') {
+        var a = S.scores.A.total, b = S.scores.B.total;
+        clip(a === b ? 'tie' : a > b ? 'winA' : 'winB');
+      }
+      lastPhase = S.phase;
+    }
   }
 
   // велика зала завжди вміщається в один екран, без прокрутки

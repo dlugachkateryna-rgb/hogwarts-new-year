@@ -240,3 +240,7 @@ body.is-hall .hall{max-width:none;margin:0;transform-origin:top left;padding:20p
 #intro .big b{color:var(--gold2)}
 #intro .pick{font-size:min(4.5vh,44px);margin-top:4vh;color:var(--mute)}
 #intro .pick b{color:var(--gold2);font-family:var(--head);font-size:1.4em}
+
+#ann .sh .ld{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#e8c672,#c99c3c);color:#231a05;font-weight:700;font-size:min(2.4vw,28px);padding:4px 18px;border-radius:999px}
+#ann .sh{padding-top:11vh}
+#ann .sh .cr img{height:min(22vh,200px)}
