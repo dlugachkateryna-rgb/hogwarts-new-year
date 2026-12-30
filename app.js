@@ -117,10 +117,15 @@
     if (d) d.className = 'dot' + (online ? ' on' : '');
   }
   var toastT;
-  function toast(t) {
-    $toast.innerHTML = '<div role="alert">' + esc(t) + '</div>';
+  function toast(t, good) {
+    $toast.innerHTML = '<div role="alert"' + (good ? ' class="good"' : '') + '>' + esc(t) + '</div>';
     clearTimeout(toastT);
-    toastT = setTimeout(function () { $toast.innerHTML = ''; }, 3500);
+    toastT = setTimeout(function () { $toast.innerHTML = ''; }, good ? 5000 : 3500);
+  }
+  // гравцю: якщо великий екран зараз зайнятий, оголошення прозвучить пізніше
+  function laterNote() {
+    var n = slideNo();
+    if (S && S.phase === 'play' && (quidLive() || !!SL[n] || n === 2)) toast('Бали зараховано. На великому екрані їх оголосять одразу після цього конкурсу.', true);
   }
   var modalYes = null;
   function ask(title, text, yes, fn) {
@@ -178,7 +183,7 @@
         if (hold) return;
         if (l === 'Бонуси та штрафи') ['A', 'B'].forEach(function (t) { if (pend[l][t]) announce(pend[l][t], t, T[t].hs); });
         else if (pend[l].A || pend[l].B) {
-          var go = function () { queue.push({ sum: true }); if (!playing) nextAnn(); };
+          var go = function () { queue.push({ sum: true }); kick(); };
           // після квідичу чекаємо, доки стихне сигнал «стоп»
           if (l === 'Квідич') setTimeout(go, 1500); else go();
         }
@@ -197,9 +202,16 @@
     }
     clip('p' + n);
   }
+  // поки на екрані таймер квідичу або слайд із правилами, оголошення чекають у черзі
+  function screenBusy() {
+    if (!S || !S.hall || S.phase !== 'play') return false;
+    var n = slideNo();
+    return quidLive() || !!SL[n] || n === 2;
+  }
+  function kick() { if (!playing && queue.length && !screenBusy()) nextAnn(); }
   function announce(pts, who, hs) {
     queue.push({ pts: pts, who: who, hs: hs });
-    if (!playing) nextAnn();
+    kick();
   }
   function chime() {
     if (!actx) return;
@@ -901,14 +913,16 @@
       case 'double': call('hg_double', { pid: +g('id') }); break;
       case 'start': call('hg_start', {}).then(function (r) { if (r && r.ok) call('hg_intro', { n: 8 }); }); break;
       case 'intro': call('hg_intro', { n: +g('n') }); break;
-      case 'mission': act('mission', { n: +g('n'), done: !S.me['d' + g('n')] }); break;
+      case 'mission':
+        (function (was) { act('mission', { n: +g('n'), done: !was }).then(function (r) { if (r && r.ok && !was) laterNote(); }); })(S.me['d' + g('n')]);
+        break;
       case 'q-open': ui.openQ = ui.openQ === +g('id') ? null : +g('id'); render(); break;
       case 'q-pick': ui.pick[+g('id')] = +g('j'); render(); break;
       case 'q-send':
         (function (id) {
           var q = S.quiz.filter(function (x) { return x.id === id; })[0];
           ask('Відповідь за всю команду', 'Твій варіант: «' + q.opts[ui.pick[id]] + '». Другої спроби не буде ні в тебе, ні в команди. Відправити?', 'Відправити', function () {
-            act('answer', { qid: id, choice: ui.pick[id] });
+            act('answer', { qid: id, choice: ui.pick[id] }).then(function (r) { if (r && r.ok && r.correct) laterNote(); });
           });
         })(+g('id'));
         break;
@@ -977,7 +991,7 @@
     // коли таймер добігає кінця, одразу підтягнути стан
     if (S && S.timer_end && !S.locked && now >= S.timer_end && !document.hidden) pull();
     // великий екран: перемкнутись на вигляд квідичу й назад, коли таймер стартує чи спливає
-    if (S && S.hall) { var ql = quidLive(); if (ql !== ui.quidOn) { ui.quidOn = ql; render(); } }
+    if (S && S.hall) { var ql = quidLive(); if (ql !== ui.quidOn) { ui.quidOn = ql; render(); } kick(); }
   }, 500);
   setInterval(function () { if (!document.hidden) pull(); }, 2000);
   setInterval(function () { if (S && S.hall && S.phase === 'final') { ui.rv++; render(); } }, 10000);
