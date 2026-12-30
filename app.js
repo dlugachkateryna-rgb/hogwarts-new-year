@@ -25,7 +25,7 @@
 
   var S = null, LOG = null, lastKey = '', offset = 0, online = true;
   var EN = { g: 'Gryffindor', h: 'Hufflepuff', s: 'Slytherin', r: 'Ravenclaw', A: 'Gryffindor and Hufflepuff', B: 'Slytherin and Ravenclaw' };
-  var prevFeed = null, prevDet = null, queue = [], playing = false, soundOn = false, actx = null, sumShown = false, lastTeam = null;
+  var prevFeed = null, prevDet = null, queue = [], playing = false, soundOn = false, actx = null, sumShown = false, lastTeam = null, pend = {};
   var ui = {
     tab: 'mis', openQ: null, pick: {}, recipe: blank(), guess: blank(), guessEdit: false,
     cname: '', mins: '', busy: false, rv: 0
@@ -121,8 +121,14 @@
 
   // ---------- оголошення на великому екрані ----------
   function words(n) {
-    var w = { 10: 'Ten', 20: 'Twenty', 30: 'Thirty', 40: 'Forty', 50: 'Fifty', 60: 'Sixty', 70: 'Seventy', 80: 'Eighty', 90: 'Ninety', 100: 'One hundred' };
-    return w[n] || String(n);
+    var o = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+    var d = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+    if (n > 999 || n < 1) return String(n);
+    var h = Math.floor(n / 100), r = n % 100, out = [];
+    if (h) out.push(o[h] + ' hundred');
+    if (r) out.push((h ? 'and ' : '') + (r < 20 ? o[r] : d[Math.floor(r / 10)] + (r % 10 ? '-' + o[r % 10] : '')));
+    var w = out.join(' ');
+    return w.charAt(0).toUpperCase() + w.slice(1);
   }
   function diffFeed(f) {
     if (!f || f.error) return;
@@ -139,15 +145,22 @@
     }
     prevFeed = f;
   }
+  // Особисті бали звучать одразу. Командні копляться й звучать один раз:
+  // конкурс — коли ведуча його завершує, квідич — коли спливає час, зілля — після перевірки.
   function diffDetail(s) {
-    var cur = {};
+    var cur = {}, q = s.quid || {};
     (s.scores.detail || []).forEach(function (d) { cur[d.label] = d; });
     if (prevDet) {
       Object.keys(cur).forEach(function (l) {
-        ['A', 'B'].forEach(function (t) {
-          var d = cur[l][t] - ((prevDet[l] || {})[t] || 0);
-          if (d) announce(d, t, T[t].hs);
-        });
+        pend[l] = pend[l] || { A: 0, B: 0 };
+        ['A', 'B'].forEach(function (t) { pend[l][t] += cur[l][t] - ((prevDet[l] || {})[t] || 0); });
+      });
+      Object.keys(pend).forEach(function (l) {
+        var hold = l === s.contest || (l === 'Зіллєваріння' && s.potion.stage !== 'done') ||
+          (l === 'Квідич' && q.active && q.end > s.now);
+        if (hold) return;
+        ['A', 'B'].forEach(function (t) { if (pend[l][t]) announce(pend[l][t], t, T[t].hs); });
+        delete pend[l];
       });
     }
     prevDet = cur;
@@ -521,7 +534,8 @@
   function hallHTML() {
     var h = '<div class="hall"><div class="hhead"><img src="img/crest.jpg" alt=""><h1>Новорічний кубок</h1>' +
       (soundOn ? '' : '<button class="btn sm pri" data-a="sound">Увімкнути звук</button>') +
-      (document.fullscreenElement || !document.documentElement.requestFullscreen ? '' : '<button class="btn sm" data-a="fs">На весь екран</button>');
+      (document.fullscreenElement || !document.documentElement.requestFullscreen ? '' : '<button class="btn sm" data-a="fs">На весь екран</button>') +
+      (S.phase === 'lobby' ? '<button class="btn sm" data-a="demo">Тест оголошення</button>' : '');
     if (S.phase !== 'final') {
       if (S.locked) h += '<div class="tl"><div class="mut">Місії завершено</div><span class="timer">0:00</span></div>';
       else if (S.timer_end) h += '<div class="tl"><div class="mut">До кінця місій</div>' + tm(S.timer_end) + '</div>';
@@ -623,6 +637,10 @@
     var a = el.getAttribute('data-a'), g = function (k) { return el.getAttribute('data-' + k); };
     switch (a) {
       case 'm-no': closeModal(); break;
+      case 'demo':
+        if (!soundOn) { soundOn = true; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e4) { /* ok */ } render(); }
+        announce(10, 'g', ['g']); announce(40, 'A', T.A.hs); announce(20, 'B', T.B.hs);
+        break;
       case 'fs': try { document.documentElement.requestFullscreen(); } catch (e3) { /* ok */ } break;
       case 'sound':
         soundOn = true;
